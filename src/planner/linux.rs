@@ -13,7 +13,9 @@ use crate::{
             CreateUsersAndGroups, ProvisionDeterminateNixd, ProvisionNix,
         },
         linux::{
-            provision_selinux::{DETERMINATE_SELINUX_POLICY_PP_CONTENT, SELINUX_POLICY_PP_CONTENT},
+            provision_selinux::{
+                DETERMINATE_SELINUX_POLICY_CIL_CONTENT, SELINUX_POLICY_CIL_CONTENT,
+            },
             Cleanup, ProvisionSelinux,
         },
         StatefulAction,
@@ -25,7 +27,7 @@ use crate::{
     Action, BuiltinPlanner,
 };
 
-pub const FHS_SELINUX_POLICY_PATH: &str = "/usr/share/selinux/packages/nix.pp";
+pub const FHS_SELINUX_POLICY_PATH: &str = "/usr/share/selinux/packages/nix.cil";
 
 /// A planner for traditional, mutable Linux systems like Debian, RHEL, or Arch
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -88,12 +90,26 @@ impl Planner for Linux {
         );
 
         if has_selinux {
+            if self.settings.distribution() == Distribution::DeterminateNix {
+                plan.push(
+                    CreateDirectory::plan(
+                        "/nix/var/determinate",
+                        Some("root".into()),
+                        Some("root".into()),
+                        0o0755,
+                        false,
+                    )
+                    .await
+                    .map_err(PlannerError::Action)?
+                    .boxed(),
+                );
+            }
             plan.push(
                 ProvisionSelinux::plan(
                     FHS_SELINUX_POLICY_PATH.into(),
                     match self.settings.distribution() {
-                        Distribution::DeterminateNix => DETERMINATE_SELINUX_POLICY_PP_CONTENT,
-                        Distribution::Nix => SELINUX_POLICY_PP_CONTENT,
+                        Distribution::DeterminateNix => DETERMINATE_SELINUX_POLICY_CIL_CONTENT,
+                        Distribution::Nix => SELINUX_POLICY_CIL_CONTENT,
                     },
                 )
                 .await
