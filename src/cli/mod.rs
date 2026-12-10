@@ -15,11 +15,7 @@ use url::Url;
 
 use self::subcommand::NixInstallerSubcommand;
 
-const FAIL_PKG_SUGGEST: &str = "\
-The Determinate Nix Installer failed.
-
-Try our macOS-native package instead, which can handle almost anything: https://dtr.mn/determinate-nix\
-";
+const FAIL_PKG_SUGGEST: &str = "Installing Nix failed, but there's hope: try the Determinate package for macOS. Check it out: https://dtr.mn/determinate-nix";
 
 pub(crate) const ORIG_HOME_ENV: &str = "ORIG_HOME";
 
@@ -134,17 +130,12 @@ impl CommandExecute for NixInstallerCli {
             let is_error = ret.as_ref().is_err();
 
             if is_error || is_ok_but_failed {
-                let msg = feedback
-                    .get_feature_ptr_payload::<String>("dni-det-msg-fail-pkg-ptr")
-                    .await
-                    .unwrap_or(FAIL_PKG_SUGGEST.into());
-
                 // NOTE: If the error bubbled up, print it before we log the pkg suggestion
                 if let Err(ref err) = ret {
                     eprintln!("{err:?}\n");
                 }
 
-                tracing::warn!("{}\n", msg.trim());
+                tracing::warn!("{}\n", FAIL_PKG_SUGGEST);
 
                 return Ok(ExitCode::FAILURE);
             }
