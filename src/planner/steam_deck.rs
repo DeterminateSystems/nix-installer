@@ -96,6 +96,7 @@ To test on a specific build id of the Steam Deck:
 6. Safely turn off the VM!
 
 */
+use crate::otel::TracedCommand as _;
 use std::{collections::HashMap, path::PathBuf, process::Output};
 
 use tokio::process::Command;
@@ -488,7 +489,7 @@ async fn systemctl_status(unit: &str) -> Result<Output, PlannerError> {
     command.arg("status");
     command.arg(unit);
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| PlannerError::Command(format!("{:?}", command.as_std()), e))?;
     Ok(output)

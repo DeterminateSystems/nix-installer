@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::path::{Path, PathBuf};
 
 use tokio::process::Command;
@@ -40,7 +41,7 @@ impl BootstrapLaunchctlService {
             command.stdout(std::process::Stdio::piped());
             command.stderr(std::process::Stdio::piped());
             let command_output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?;
             // We presume that success means it's found

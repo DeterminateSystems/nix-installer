@@ -96,12 +96,16 @@ use reqwest::Certificate;
 use tokio::process::Command;
 
 use crate::action::{Action, ActionErrorKind};
+use crate::otel::TracedCommand as _;
 
+/// Run a command that must succeed.
+///
+/// The span of the process has an error status when the process does not start, or exits with a failure.
 #[tracing::instrument(level = "debug", skip_all, fields(command = %format!("{:?}", command.as_std())))]
 async fn execute_command(command: &mut Command) -> Result<Output, ActionErrorKind> {
     tracing::trace!("Executing");
     let output = command
-        .output()
+        .traced_output_checked()
         .await
         .map_err(|e| ActionErrorKind::command(command, e))?;
     match output.status.success() {

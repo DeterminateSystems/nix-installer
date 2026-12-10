@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::process::Output;
 
 use tokio::process::Command;
@@ -119,7 +120,7 @@ impl Action for KickstartLaunchctlService {
         let command_str = format!("{:?}", command.as_std());
 
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?;
 

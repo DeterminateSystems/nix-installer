@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -713,7 +714,7 @@ async fn stop(unit: &str) -> Result<(), ActionErrorKind> {
     command.arg("stop");
     command.arg(unit);
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     match output.status.success() {
@@ -733,7 +734,7 @@ async fn enable(unit: &str, now: bool) -> Result<(), ActionErrorKind> {
         command.arg("--now");
     }
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     match output.status.success() {
@@ -753,7 +754,7 @@ async fn disable(unit: &str, now: bool) -> Result<(), ActionErrorKind> {
         command.arg("--now");
     }
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     match output.status.success() {
@@ -770,7 +771,7 @@ async fn is_active(unit: &str) -> Result<bool, ActionErrorKind> {
     command.arg("is-active");
     command.arg(unit);
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     if String::from_utf8(output.stdout)?.starts_with("active") {
@@ -787,7 +788,7 @@ async fn is_enabled(unit: &str) -> Result<bool, ActionErrorKind> {
     command.arg("is-enabled");
     command.arg(unit);
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     let stdout = String::from_utf8(output.stdout)?;

@@ -108,6 +108,8 @@ pub mod steam_deck;
 
 use std::{collections::HashMap, path::PathBuf, string::FromUtf8Error};
 
+use crate::otel::TracedStdCommand as _;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -206,7 +208,7 @@ impl BuiltinPlanner {
         let is_ostree = std::process::Command::new("ostree")
             .arg("remote")
             .arg("list")
-            .output()
+            .traced_output()
             .is_ok_and(|output| output.status.success());
         if is_ostree {
             return Ok(Self::Ostree(ostree::Ostree::default().await?));

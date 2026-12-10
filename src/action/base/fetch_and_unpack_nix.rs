@@ -141,8 +141,7 @@ impl Action for FetchAndUnpackNix {
                             .build()
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
-                        let res = client
-                            .execute(req)
+                        let res = crate::otel::traced_request(&client, req)
                             .await
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;

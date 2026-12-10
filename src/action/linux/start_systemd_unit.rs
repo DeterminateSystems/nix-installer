@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use tokio::process::Command;
 use tracing::{span, Span};
 
@@ -27,7 +28,7 @@ impl StartSystemdUnit {
         command.arg("is-active");
         command.arg(unit);
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?;
 

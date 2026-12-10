@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -165,7 +166,7 @@ impl Action for CreateApfsVolume {
             tracing::debug!(%retry_tokens, command = ?command.as_std(), "Waiting for volume deletion to succeed");
 
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;

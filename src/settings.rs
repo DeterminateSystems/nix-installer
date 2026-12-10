@@ -1,5 +1,6 @@
 /*! Configurable knobs and their related errors
 */
+use crate::otel::TracedCommand as _;
 use std::{collections::HashMap, fmt::Display, path::PathBuf, str::FromStr};
 
 #[cfg(feature = "cli")]
@@ -343,7 +344,7 @@ async fn linux_detect_systemd_started() -> bool {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .status()
+            .traced_status()
             .await
             .ok()
             .map(|exit| exit.success())

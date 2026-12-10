@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::{collections::HashMap, path::Path};
 
 use tokio::process::Command;
@@ -239,7 +240,7 @@ pub(crate) async fn check_nix_not_already_installed() -> Result<(), PlannerError
     if Command::new("nix-env")
         .arg("--version")
         .stdin(std::process::Stdio::null())
-        .status()
+        .traced_status()
         .await
         .is_ok()
     {

@@ -111,10 +111,7 @@ pub fn command_span(subcommand: &str) -> tracing::Span {
 ///
 /// The run failed when it returned an error or a failure exit code.
 #[cfg(feature = "cli")]
-pub fn record_command_result(
-    span: &tracing::Span,
-    result: &eyre::Result<std::process::ExitCode>,
-) {
+pub fn record_command_result(span: &tracing::Span, result: &eyre::Result<std::process::ExitCode>) {
     match result {
         Ok(code) if *code == std::process::ExitCode::SUCCESS => {},
         Ok(_) => record_error(span, ERROR_TYPE_OTHER),
@@ -207,9 +204,33 @@ pub(crate) trait TracedCommand {
     async fn traced_output(&mut self) -> std::io::Result<Output>;
     /// The same as `status()`, in a span.
     async fn traced_status(&mut self) -> std::io::Result<ExitStatus>;
+    /// The same as [`traced_output`](Self::traced_output), for a process that must succeed.
+    /// The span has an error status when the process does not start, or exits with a failure.
+    async fn traced_output_checked(&mut self) -> std::io::Result<Output>;
 }
 
 impl TracedCommand for tokio::process::Command {
+    async fn traced_output_checked(&mut self) -> std::io::Result<Output> {
+        let span = process_span(self.as_std().get_program());
+        self.envs(propagation_env(&span));
+
+        let output = self.output().instrument(span.clone()).await;
+        record_exit(&span, output.as_ref().map(|output| &output.status));
+        match &output {
+            Ok(output) if output.status.success() => {},
+            // The type of the error is the exit code, or `signal` when a signal stopped the process.
+            Ok(output) => match output.status.code() {
+                Some(code) => record_error(&span, &code.to_string()),
+                None => record_error(&span, "signal"),
+            },
+            // `record_exit` recorded the type of the error.
+            Err(_) => {
+                span.record("otel.status_code", "ERROR");
+            },
+        }
+        output
+    }
+
     async fn traced_output(&mut self) -> std::io::Result<Output> {
         let span = process_span(self.as_std().get_program());
         self.envs(propagation_env(&span));
@@ -233,8 +254,6 @@ impl TracedCommand for tokio::process::Command {
 pub(crate) trait TracedStdCommand {
     /// The same as `output()`, in a span.
     fn traced_output(&mut self) -> std::io::Result<Output>;
-    /// The same as `status()`, in a span.
-    fn traced_status(&mut self) -> std::io::Result<ExitStatus>;
 }
 
 impl TracedStdCommand for std::process::Command {
@@ -246,21 +265,27 @@ impl TracedStdCommand for std::process::Command {
         record_exit(&span, output.as_ref().map(|output| &output.status));
         output
     }
+}
 
-    fn traced_status(&mut self) -> std::io::Result<ExitStatus> {
-        let span = process_span(self.get_program());
-        self.envs(propagation_env(&span));
+/// Send an HTTP request in a client span.
+///
+/// The span ends when the headers of the response arrive.
+/// The request does not carry the trace context: the server can be a third party.
+pub(crate) async fn traced_request(
+    client: &reqwest::Client,
+    request: reqwest::Request,
+) -> Result<reqwest::Response, reqwest::Error> {
+    let span = http_client_span(request.method().as_str(), request.url());
 
-        let status = span.in_scope(|| self.status());
-        record_exit(&span, status.as_ref());
-        status
-    }
+    let response = client.execute(request).instrument(span.clone()).await;
+    record_http_response(&span, &response);
+    response
 }
 
 /// The span of one HTTP request, as a client.
 ///
 /// Only the parts of the URL that cannot have a secret in them are recorded.
-pub(crate) fn http_client_span(method: &str, url: &url::Url) -> tracing::Span {
+fn http_client_span(method: &str, url: &url::Url) -> tracing::Span {
     let span = otel_span!(
         "http.client",
         otel.name = method,
@@ -284,7 +309,7 @@ pub(crate) fn http_client_span(method: &str, url: &url::Url) -> tracing::Span {
 /// Record the response of an HTTP request on its span.
 ///
 /// A response with a status of 400 or more is an error for a client.
-pub(crate) fn record_http_response(
+fn record_http_response(
     span: &tracing::Span,
     response: &Result<reqwest::Response, reqwest::Error>,
 ) {
@@ -342,7 +367,8 @@ mod export {
     ///
     /// It is `info` for this crate: a debug message can have a path or a URL in it, and those stay on the machine.
     /// It is `debug` for detsys-ids-client, so the check-in that a run waits on is visible.
-    const DEFAULT_FILTER: &str = "otel::nix_installer=info,nix_installer=info,detsys_ids_client=debug";
+    const DEFAULT_FILTER: &str =
+        "otel::nix_installer=info,nix_installer=info,detsys_ids_client=debug";
 
     /// The longest time that a run waits at exit for its spans to be sent.
     const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);

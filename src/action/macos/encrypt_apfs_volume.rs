@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::time::Duration;
 
 use crate::{
@@ -55,7 +56,7 @@ impl EncryptApfsVolume {
         command.stdout(Stdio::null());
         command.stderr(Stdio::null());
         if command
-            .status()
+            .traced_status()
             .await
             .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?
             .success()
@@ -183,7 +184,7 @@ impl Action for EncryptApfsVolume {
             tracing::debug!(%retry_tokens, command = ?command.as_std(), "Waiting for volume mounting to succeed");
 
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;

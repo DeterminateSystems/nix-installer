@@ -3,6 +3,7 @@ use std::{
     time::Duration,
 };
 
+use crate::otel::TracedCommand as _;
 use tokio::process::Command;
 use tracing::{span, Span};
 
@@ -207,7 +208,7 @@ impl Action for CreateDeterminateNixVolume {
             command.stdout(std::process::Stdio::null());
             tracing::debug!(%retry_tokens, command = ?command.as_std(), "Checking for Nix Store volume existence");
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
@@ -239,7 +240,7 @@ impl Action for CreateDeterminateNixVolume {
         command.stdout(std::process::Stdio::piped());
         tracing::trace!(command = ?command.as_std(), "Mounting /nix");
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| ActionErrorKind::command(&command, e))
             .map_err(Self::error)?;

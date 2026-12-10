@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -113,7 +114,7 @@ impl NixProfile<'_> {
                 "--out-link",
             ])
             .arg(profile)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand("nix build-ing an empty profile".to_string(), e)
@@ -149,7 +150,7 @@ impl NixProfile<'_> {
         let output = cmd
             .arg("--set")
             .arg(canon_profile)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand(
@@ -185,7 +186,7 @@ impl NixProfile<'_> {
                 .arg(profile)
                 .arg("--json")
                 .stdin(std::process::Stdio::null())
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| {
                     super::Error::StartNixCommand(
@@ -237,7 +238,7 @@ impl NixProfile<'_> {
             .arg("--profile")
             .arg(profile)
             .arg(element)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand(
@@ -265,7 +266,7 @@ impl NixProfile<'_> {
             .arg("--profile")
             .arg(profile)
             .arg(add)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand(

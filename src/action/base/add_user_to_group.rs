@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::process::Stdio;
 
 use nix::unistd::User;
@@ -89,7 +90,7 @@ impl AddUserToGroup {
                     command.stderr(Stdio::piped());
                     tracing::trace!("Executing `{:?}`", command.as_std());
                     let output = command
-                        .output()
+                        .traced_output()
                         .await
                         .map_err(|e| ActionErrorKind::command(&command, e))
                         .map_err(Self::error)?;

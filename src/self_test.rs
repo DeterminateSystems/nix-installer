@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::{process::Output, time::SystemTime};
 
 use tokio::process::Command;
@@ -120,7 +121,7 @@ impl Shell {
             .stdin(std::process::Stdio::null())
             .env("NIX_REMOTE", "daemon")
             .kill_on_drop(true)
-            .output();
+            .traced_output();
         let output = tokio::time::timeout(std::time::Duration::from_secs(10), output)
             .await
             .map_err(|_| SelfTestError::TimedOut {

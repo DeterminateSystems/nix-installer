@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use crate::{
     action::{
         base::{create_or_insert_into_file, CreateOrInsertIntoFile},
@@ -198,7 +199,7 @@ impl Action for CreateNixVolume {
             command.stdout(std::process::Stdio::null());
             tracing::debug!(%retry_tokens, command = ?command.as_std(), "Checking for Nix Store volume existence");
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;

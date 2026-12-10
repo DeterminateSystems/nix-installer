@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use tracing::{span, Span};
 use url::Url;
 
@@ -231,8 +232,7 @@ impl PlaceNixConfiguration {
                             .build()
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
-                        let res = client
-                            .execute(req)
+                        let res = crate::otel::traced_request(&client, req)
                             .await
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
@@ -365,7 +365,7 @@ impl Action for PlaceNixConfiguration {
             command.stdout(std::process::Stdio::piped());
             tracing::trace!(command = ?command.as_std(), "Initializing nix.conf");
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
