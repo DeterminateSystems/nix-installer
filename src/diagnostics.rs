@@ -202,15 +202,6 @@ impl ErrorDiagnostic for DiagnosticError {
 }
 
 impl crate::feedback::Feedback for DiagnosticData {
-    async fn get_feature_ptr_payload<
-        T: serde::ser::Serialize + serde::de::DeserializeOwned + Send + std::fmt::Debug,
-    >(
-        &self,
-        name: impl Into<String> + std::fmt::Debug + Send,
-    ) -> Option<T> {
-        self.ids_client.get_feature_ptr_payload::<T>(name).await
-    }
-
     async fn set_planner(
         &mut self,
         planner: &crate::planner::BuiltinPlanner,

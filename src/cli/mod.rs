@@ -15,11 +15,7 @@ use url::Url;
 
 use self::subcommand::NixInstallerSubcommand;
 
-const FAIL_PKG_SUGGEST: &str = "\
-The Determinate Nix Installer failed.
-
-Try our macOS-native package instead, which can handle almost anything: https://dtr.mn/determinate-nix\
-";
+const FAIL_PKG_SUGGEST: &str = "Installing Nix failed, but there's hope: try the Determinate package for macOS. Check it out: https://dtr.mn/determinate-nix";
 
 pub(crate) const ORIG_HOME_ENV: &str = "ORIG_HOME";
 
@@ -92,18 +88,16 @@ impl CommandExecute for NixInstallerCli {
     where
         T: crate::feedback::Feedback,
     {
-        let feedback_clone = feedback.clone();
-
         let is_install_subcommand = matches!(self.subcommand, NixInstallerSubcommand::Install(_));
 
         let ret = match self.subcommand {
-            NixInstallerSubcommand::Plan(plan) => plan.execute(feedback_clone).await,
-            NixInstallerSubcommand::SelfTest(self_test) => self_test.execute(feedback_clone).await,
-            NixInstallerSubcommand::Install(install) => install.execute(feedback_clone).await,
-            NixInstallerSubcommand::Repair(repair) => repair.execute(feedback_clone).await,
-            NixInstallerSubcommand::Uninstall(revert) => revert.execute(feedback_clone).await,
+            NixInstallerSubcommand::Plan(plan) => plan.execute(feedback).await,
+            NixInstallerSubcommand::SelfTest(self_test) => self_test.execute(feedback).await,
+            NixInstallerSubcommand::Install(install) => install.execute(feedback).await,
+            NixInstallerSubcommand::Repair(repair) => repair.execute(feedback).await,
+            NixInstallerSubcommand::Uninstall(revert) => revert.execute(feedback).await,
             NixInstallerSubcommand::SplitReceipt(split_receipt) => {
-                split_receipt.execute(feedback_clone).await
+                split_receipt.execute(feedback).await
             },
         };
 
@@ -134,17 +128,12 @@ impl CommandExecute for NixInstallerCli {
             let is_error = ret.as_ref().is_err();
 
             if is_error || is_ok_but_failed {
-                let msg = feedback
-                    .get_feature_ptr_payload::<String>("dni-det-msg-fail-pkg-ptr")
-                    .await
-                    .unwrap_or(FAIL_PKG_SUGGEST.into());
-
                 // NOTE: If the error bubbled up, print it before we log the pkg suggestion
                 if let Err(ref err) = ret {
                     eprintln!("{err:?}\n");
                 }
 
-                tracing::warn!("{}\n", msg.trim());
+                tracing::warn!("{}\n", FAIL_PKG_SUGGEST);
 
                 return Ok(ExitCode::FAILURE);
             }
