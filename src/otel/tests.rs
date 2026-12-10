@@ -1,0 +1,148 @@
+use super::export::{export_enabled_in, propagation_fields, remote_context, RootSampler};
+use opentelemetry::trace::{Status, TraceContextExt as _, TracerProvider as _};
+use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider, SpanData};
+use tracing_subscriber::layer::SubscriberExt as _;
+
+const TRACEPARENT: &str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+
+fn env<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+    move |name| {
+        vars.iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| value.to_string())
+    }
+}
+
+#[test]
+fn export_is_on_by_default() {
+    assert!(export_enabled_in(env(&[])));
+}
+
+#[test]
+fn export_is_off_when_the_environment_says_so() {
+    assert!(!export_enabled_in(env(&[("OTEL_SDK_DISABLED", "TRUE")])));
+    assert!(!export_enabled_in(env(&[(
+        "DETSYS_IDS_TELEMETRY",
+        "disabled"
+    )])));
+    assert!(!export_enabled_in(env(&[(
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        ""
+    )])));
+    assert!(!export_enabled_in(env(&[(
+        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+        " "
+    )])));
+}
+
+#[test]
+fn export_stays_on_for_other_values() {
+    assert!(export_enabled_in(env(&[("OTEL_SDK_DISABLED", "false")])));
+    assert!(export_enabled_in(env(&[(
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "http://localhost:4318"
+    )])));
+}
+
+#[test]
+fn a_valid_traceparent_gives_a_remote_context() {
+    let cx = remote_context(Some(TRACEPARENT), Some("vendor=value")).unwrap();
+    let span = cx.span();
+    let span_context = span.span_context();
+
+    assert!(span_context.is_remote());
+    assert!(span_context.is_sampled());
+    assert_eq!(
+        span_context.trace_id().to_string(),
+        "0af7651916cd43dd8448eb211c80319c"
+    );
+    assert_eq!(span_context.span_id().to_string(), "b7ad6b7169203331");
+    assert_eq!(span_context.trace_state().get("vendor"), Some("value"));
+}
+
+#[test]
+fn no_traceparent_gives_no_context() {
+    assert!(remote_context(None, Some("vendor=value")).is_none());
+    assert!(remote_context(Some("not-a-traceparent"), None).is_none());
+}
+
+/// Run `f` with a subscriber that exports spans the same way as a run does, and give the spans that were exported.
+fn exported_spans(f: impl FnOnce()) -> Vec<SpanData> {
+    let exporter = InMemorySpanExporter::default();
+    let provider = SdkTracerProvider::builder()
+        .with_simple_exporter(exporter.clone())
+        .with_sampler(Sampler::ParentBased(Box::new(RootSampler)))
+        .build();
+    let subscriber = tracing_subscriber::registry()
+        .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("test")));
+
+    tracing::subscriber::with_default(subscriber, f);
+
+    exporter.get_finished_spans().unwrap()
+}
+
+fn attribute(span: &SpanData, key: &str) -> Option<String> {
+    span.attributes
+        .iter()
+        .find(|kv| kv.key.as_str() == key)
+        .map(|kv| kv.value.to_string())
+}
+
+#[test]
+fn a_run_is_one_trace_with_its_errors() {
+    let spans = exported_spans(|| {
+        let root = super::command_span("install");
+        root.in_scope(|| {
+            let child = super::otel_span!("action", otel.name = "execute create_user");
+            super::record_error(&child, "Command");
+        });
+    });
+
+    assert_eq!(spans.len(), 2);
+    let child = spans.iter().find(|span| span.name == "execute create_user");
+    let child = child.expect("the action span is exported under its `otel.name`");
+    let root = spans
+        .iter()
+        .find(|span| span.name == "nix-installer install");
+    let root = root.expect("the root span is exported under its `otel.name`");
+
+    assert_eq!(child.parent_span_id, root.span_context.span_id());
+    assert!(matches!(child.status, Status::Error { .. }));
+    assert_eq!(attribute(child, "error.type").as_deref(), Some("Command"));
+    assert_eq!(root.status, Status::Unset);
+    assert_eq!(
+        attribute(root, "nix_installer.command").as_deref(),
+        Some("install")
+    );
+}
+
+#[test]
+fn a_span_with_no_parent_and_no_marker_is_not_a_trace() {
+    let spans = exported_spans(|| {
+        let orphan = tracing::info_span!("worker");
+        orphan.in_scope(|| {
+            let _child = tracing::info_span!("work").entered();
+        });
+    });
+
+    assert!(spans.is_empty());
+}
+
+#[test]
+fn a_process_gets_the_context_of_its_span() {
+    exported_spans(|| {
+        let root = super::command_span("install");
+        let fields = propagation_fields(&root);
+        let traceparent = fields
+            .get("traceparent")
+            .expect("a sampled span has a traceparent");
+        let cx = remote_context(Some(traceparent), None).unwrap();
+
+        assert!(cx.span().span_context().is_sampled());
+
+        // A span that is not in an exported trace tells its process not to sample.
+        let fields = propagation_fields(&tracing::info_span!("worker"));
+        let cx = remote_context(fields.get("traceparent").map(String::as_str), None).unwrap();
+        assert!(!cx.span().span_context().is_sampled());
+    });
+}
