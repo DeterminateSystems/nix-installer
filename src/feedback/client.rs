@@ -20,75 +20,11 @@ impl Feedback for Client {
         }
     }
 
-    async fn planning_failed(&mut self, error: &crate::error::NixInstallerError) {
-        match self {
-            Self::DevNull(d) => d.planning_failed(error).await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.planning_failed(error).await,
-        }
-    }
-
-    async fn planning_succeeded(&mut self) {
-        match self {
-            Self::DevNull(d) => d.planning_succeeded().await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.planning_succeeded().await,
-        }
-    }
-
-    async fn install_cancelled(&mut self) {
-        match self {
-            Self::DevNull(d) => d.install_cancelled().await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.install_cancelled().await,
-        }
-    }
-
-    async fn install_failed(&mut self, error: &crate::error::NixInstallerError) {
-        match self {
-            Self::DevNull(d) => d.install_failed(error).await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.install_failed(error).await,
-        }
-    }
-
-    async fn self_test_failed(&mut self, error: &crate::error::NixInstallerError) {
-        match self {
-            Self::DevNull(d) => d.self_test_failed(error).await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.self_test_failed(error).await,
-        }
-    }
-
     async fn install_succeeded(&mut self) {
         match self {
             Self::DevNull(d) => d.install_succeeded().await,
             #[cfg(feature = "diagnostics")]
             Self::DiagnosticsData(d) => d.install_succeeded().await,
-        }
-    }
-
-    async fn uninstall_cancelled(&mut self) {
-        match self {
-            Self::DevNull(d) => d.uninstall_cancelled().await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.uninstall_cancelled().await,
-        }
-    }
-
-    async fn uninstall_failed(&mut self, error: &crate::error::NixInstallerError) {
-        match self {
-            Self::DevNull(d) => d.uninstall_failed(error).await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.uninstall_failed(error).await,
-        }
-    }
-
-    async fn uninstall_succeeded(&mut self) {
-        match self {
-            Self::DevNull(d) => d.uninstall_succeeded().await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.uninstall_succeeded().await,
         }
     }
 }

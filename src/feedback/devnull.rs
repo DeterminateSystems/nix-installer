@@ -15,23 +15,7 @@ impl Feedback for DevNull {
         Ok(())
     }
 
-    async fn planning_failed(&mut self, _error: &crate::error::NixInstallerError) {}
-
-    async fn planning_succeeded(&mut self) {}
-
-    async fn install_cancelled(&mut self) {}
-
-    async fn install_failed(&mut self, _error: &crate::error::NixInstallerError) {}
-
-    async fn self_test_failed(&mut self, _error: &crate::error::NixInstallerError) {}
-
     async fn install_succeeded(&mut self) {}
-
-    async fn uninstall_cancelled(&mut self) {}
-
-    async fn uninstall_failed(&mut self, _error: &crate::error::NixInstallerError) {}
-
-    async fn uninstall_succeeded(&mut self) {}
 }
 
 pub struct DevNullWorker;

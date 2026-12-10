@@ -49,7 +49,6 @@ impl CommandExecute for Plan {
         let install_plan = match res {
             Ok(plan) => plan,
             Err(err) => {
-                feedback.planning_failed(&err).await;
                 if let Some(expected) = err.expected() {
                     eprintln!("{}", expected.red());
                     return Ok(ExitCode::FAILURE);
@@ -57,9 +56,6 @@ impl CommandExecute for Plan {
                 return Err(err)?;
             },
         };
-
-        feedback.planning_succeeded().await;
-
         let json = serde_json::to_string_pretty(&install_plan)?;
         tokio::fs::write(output, format!("{json}\n"))
             .await

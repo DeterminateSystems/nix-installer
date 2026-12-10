@@ -7,35 +7,7 @@ pub trait Feedback: Clone + Send + Sync {
         planner: &crate::planner::BuiltinPlanner,
     ) -> impl std::future::Future<Output = Result<(), crate::planner::PlannerError>> + Send;
 
-    fn planning_failed(
-        &mut self,
-        error: &crate::error::NixInstallerError,
-    ) -> impl std::future::Future<Output = ()> + Send;
-
-    fn planning_succeeded(&mut self) -> impl std::future::Future<Output = ()> + Send;
-
-    fn install_cancelled(&mut self) -> impl std::future::Future<Output = ()> + Send;
-
-    fn install_failed(
-        &mut self,
-        error: &crate::error::NixInstallerError,
-    ) -> impl std::future::Future<Output = ()> + Send;
-
-    fn self_test_failed(
-        &mut self,
-        error: &crate::error::NixInstallerError,
-    ) -> impl std::future::Future<Output = ()> + Send;
-
     fn install_succeeded(&mut self) -> impl std::future::Future<Output = ()> + Send;
-
-    fn uninstall_cancelled(&mut self) -> impl std::future::Future<Output = ()> + Send;
-
-    fn uninstall_failed(
-        &mut self,
-        error: &crate::error::NixInstallerError,
-    ) -> impl std::future::Future<Output = ()> + Send;
-
-    fn uninstall_succeeded(&mut self) -> impl std::future::Future<Output = ()> + Send;
 }
 
 pub trait FeedbackWorker {
