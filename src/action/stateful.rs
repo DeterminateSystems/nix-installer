@@ -23,14 +23,9 @@ where
     }
 }
 
-/// The span of one operation of an action, named like `execute create_user`.
-fn action_span(action: &str, operation: &'static str) -> Span {
-    crate::otel::otel_span!(
-        "action",
-        otel.name = %format!("{operation} {action}"),
-        nix_installer.action.name = action,
-        nix_installer.action.operation = operation,
-    )
+/// Record on the span of an action which operation runs in it: `execute` or `revert`.
+fn record_operation(span: &Span, operation: &'static str) {
+    crate::otel::set_attribute(span, "nix_installer.action.operation", operation);
 }
 
 impl StatefulAction<Box<dyn Action>> {
@@ -82,7 +77,8 @@ impl StatefulAction<Box<dyn Action>> {
             _ => {
                 self.state = ActionState::Progress;
                 tracing::debug!("Executing: {}", self.action.tracing_synopsis());
-                let span = action_span(self.action.typetag_name(), "execute");
+                let span = self.action.tracing_span();
+                record_operation(&span, "execute");
                 let result = self.action.execute().instrument(span.clone()).await;
                 crate::otel::record_result(&span, &result);
                 result?;
@@ -112,7 +108,8 @@ impl StatefulAction<Box<dyn Action>> {
             _ => {
                 self.state = ActionState::Progress;
                 tracing::debug!("Reverting: {}", self.action.tracing_synopsis());
-                let span = action_span(self.action.typetag_name(), "revert");
+                let span = self.action.tracing_span();
+                record_operation(&span, "revert");
                 let result = self.action.revert().instrument(span.clone()).await;
                 crate::otel::record_result(&span, &result);
                 result?;
@@ -195,17 +192,9 @@ where
                     "Executing: {}",
                     self.action.tracing_synopsis()
                 );
-                // The action runs in two spans.
-                // `span` is the span of the action itself: it is debug-level and has the details of the action, for the terminal.
-                // `export_span` is around it: it has only the name of the action, and it is the span that is exported.
-                let export_span = action_span(A::action_tag().0, "execute");
-                let result = self
-                    .action
-                    .execute()
-                    .instrument(span.clone())
-                    .instrument(export_span.clone())
-                    .await;
-                crate::otel::record_result(&export_span, &result);
+                record_operation(&span, "execute");
+                let result = self.action.execute().instrument(span.clone()).await;
+                crate::otel::record_result(&span, &result);
                 result?;
                 self.state = ActionState::Completed;
                 tracing::debug!(
@@ -242,17 +231,9 @@ where
                     "Reverting: {}",
                     self.action.tracing_synopsis()
                 );
-                // The action runs in two spans.
-                // `span` is the span of the action itself: it is debug-level and has the details of the action, for the terminal.
-                // `export_span` is around it: it has only the name of the action, and it is the span that is exported.
-                let export_span = action_span(A::action_tag().0, "revert");
-                let result = self
-                    .action
-                    .revert()
-                    .instrument(span.clone())
-                    .instrument(export_span.clone())
-                    .await;
-                crate::otel::record_result(&export_span, &result);
+                record_operation(&span, "revert");
+                let result = self.action.revert().instrument(span.clone()).await;
+                crate::otel::record_result(&span, &result);
                 result?;
                 tracing::debug!(
                     parent: &span,
