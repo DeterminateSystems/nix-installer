@@ -28,8 +28,7 @@ pub enum SelfTestError {
     TimedOut { shell: Shell, command: String },
 }
 
-#[cfg(feature = "diagnostics")]
-impl crate::diagnostics::ErrorDiagnostic for SelfTestError {
+impl crate::error::ErrorDiagnostic for SelfTestError {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
         let context = match self {

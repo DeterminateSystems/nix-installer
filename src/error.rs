@@ -121,8 +121,7 @@ impl HasExpectedErrors for NixInstallerError {
     }
 }
 
-#[cfg(feature = "diagnostics")]
-impl crate::diagnostics::ErrorDiagnostic for NixInstallerError {
+impl crate::error::ErrorDiagnostic for NixInstallerError {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
         let context = match self {
@@ -146,5 +145,22 @@ impl crate::diagnostics::ErrorDiagnostic for NixInstallerError {
                 .collect::<Vec<_>>()
                 .join(", ")
         )
+    }
+}
+
+/// Gives the type of an error as text.
+///
+/// The message of an error can have a secret in it, so it is not in the text.
+pub trait ErrorDiagnostic {
+    /// The type of the error, with the context that helps to find its cause, like `Read("/etc/nix/nix.conf")`.
+    fn diagnostic(&self) -> String;
+
+    /// The type of the error alone, like `Read`.
+    fn error_type(&self) -> String {
+        let diagnostic = self.diagnostic();
+        match diagnostic.split_once('(') {
+            Some((error_type, _)) => error_type.to_string(),
+            None => diagnostic,
+        }
     }
 }

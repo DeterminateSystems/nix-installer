@@ -190,9 +190,7 @@ pub enum DiagnosticError {
     Certificate(#[from] CertificateError),
 }
 
-pub trait ErrorDiagnostic {
-    fn diagnostic(&self) -> String;
-}
+pub use crate::error::ErrorDiagnostic;
 
 impl ErrorDiagnostic for DiagnosticError {
     fn diagnostic(&self) -> String {
