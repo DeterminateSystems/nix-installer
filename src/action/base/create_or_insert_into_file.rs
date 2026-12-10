@@ -173,7 +173,7 @@ impl Action for CreateOrInsertIntoFile {
         );
 
         if tracing::enabled!(tracing::Level::TRACE) {
-            span.record("buf", &self.buf);
+            tracing::trace!(parent: &span, buf = %&self.buf, "Contents (an event and not a field, so that it is not exported)");
         }
         span
     }

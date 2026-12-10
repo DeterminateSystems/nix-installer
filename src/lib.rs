@@ -96,18 +96,33 @@ use reqwest::Certificate;
 use tokio::process::Command;
 
 use crate::action::{Action, ActionErrorKind};
-use crate::otel::TracedCommand as _;
 
 /// Run a command that must succeed.
 ///
-/// The span of the process has an error status when the process does not start, or exits with a failure.
-#[tracing::instrument(level = "debug", skip_all, fields(command = %format!("{:?}", command.as_std())))]
+/// The span has an error status when the process does not start, or exits with a failure.
+/// The span has the name of the program and not its arguments: the arguments can have a secret in them.
+#[tracing::instrument(level = "debug", skip_all, fields(
+    otel.name = %crate::otel::program_name(command.as_std().get_program()),
+    process.executable.name = %crate::otel::program_name(command.as_std().get_program()),
+))]
 async fn execute_command(command: &mut Command) -> Result<Output, ActionErrorKind> {
-    tracing::trace!("Executing");
-    let output = command
-        .traced_output_checked()
-        .await
-        .map_err(|e| ActionErrorKind::command(command, e))?;
+    let span = tracing::Span::current();
+    tracing::trace!(command = ?command.as_std(), "Executing");
+    command.envs(crate::otel::propagation_env(&span));
+
+    let output = command.output().await;
+    crate::otel::record_exit(&span, output.as_ref().map(|output| &output.status));
+    let output = output.map_err(|e| {
+        crate::otel::record_error(&span, &format!("{:?}", e.kind()));
+        ActionErrorKind::command(command, e)
+    })?;
+    if !output.status.success() {
+        // The type of the error is the exit code, or `signal` when a signal stopped the process.
+        match output.status.code() {
+            Some(code) => crate::otel::record_error(&span, &code.to_string()),
+            None => crate::otel::record_error(&span, "signal"),
+        }
+    }
     match output.status.success() {
         true => {
             tracing::trace!(

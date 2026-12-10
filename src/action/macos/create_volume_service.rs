@@ -172,7 +172,7 @@ impl Action for CreateVolumeService {
         );
 
         if tracing::enabled!(tracing::Level::TRACE) {
-            span.record("buf", &self.apfs_volume_label);
+            tracing::trace!(parent: &span, buf = %&self.apfs_volume_label, "Contents (an event and not a field, so that it is not exported)");
         }
         span
     }

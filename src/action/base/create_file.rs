@@ -168,7 +168,7 @@ impl Action for CreateFile {
         );
 
         if tracing::enabled!(tracing::Level::TRACE) {
-            span.record("buf", &self.buf);
+            tracing::trace!(parent: &span, buf = %&self.buf, "Contents (an event and not a field, so that it is not exported)");
         }
         span
     }
@@ -181,7 +181,7 @@ impl Action for CreateFile {
     async fn execute(&mut self) -> Result<(), ActionError> {
         if tracing::enabled!(tracing::Level::TRACE) {
             let span = tracing::Span::current();
-            span.record("buf", &self.buf);
+            tracing::trace!(parent: &span, buf = %&self.buf, "Contents (an event and not a field, so that it is not exported)");
         }
 
         let mut options = OpenOptions::new();

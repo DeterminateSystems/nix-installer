@@ -98,7 +98,7 @@ impl Action for FetchAndUnpackNix {
             dest = tracing::field::display(self.dest.display()),
         );
         if let Some(proxy) = &self.proxy {
-            span.record("proxy", tracing::field::display(&proxy));
+            span.record("proxy", crate::otel::url_without_credentials(proxy));
         }
         if let Some(ssl_cert_file) = &self.ssl_cert_file {
             span.record(

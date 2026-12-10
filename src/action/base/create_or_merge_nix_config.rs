@@ -244,15 +244,12 @@ impl Action for CreateOrMergeNixConfig {
         );
 
         if tracing::enabled!(tracing::Level::TRACE) {
-            span.record(
-                "pending_nix_config",
-                self.pending_nix_config
+            tracing::trace!(parent: &span, pending_nix_config = %self.pending_nix_config
                     .settings()
                     .iter()
                     .map(|(k, v)| format!("{k}=\"{v}\""))
                     .collect::<Vec<_>>()
-                    .join(","),
-            );
+                    .join(","), "Contents (an event and not a field, so that it is not exported)");
         }
         span
     }
@@ -277,15 +274,12 @@ impl Action for CreateOrMergeNixConfig {
     async fn execute(&mut self) -> Result<(), ActionError> {
         if tracing::enabled!(tracing::Level::TRACE) {
             let span = tracing::Span::current();
-            span.record(
-                "pending_nix_config",
-                self.pending_nix_config
+            tracing::trace!(parent: &span, pending_nix_config = %self.pending_nix_config
                     .settings()
                     .iter()
                     .map(|(k, v)| format!("{k}='{v}'"))
                     .collect::<Vec<_>>()
-                    .join(" "),
-            );
+                    .join(" "), "Contents (an event and not a field, so that it is not exported)");
         }
 
         // Create a temporary file in the same directory as the one
