@@ -5,6 +5,7 @@ The spans of this crate are [`tracing`] spans.
 
 Export is on by default, to the Determinate Systems collector, with gzip.
 The standard `OTEL_*` variables override each default.
+A build without the `diagnostics` feature has no default collector: it exports only when `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set.
 
 Export is off when `OTEL_SDK_DISABLED=true`, when `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set to an empty value, or when `DETSYS_IDS_TELEMETRY=disabled`.
 

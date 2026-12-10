@@ -28,6 +28,11 @@ const ENV_TRACES_COMPRESSION: &str = "OTEL_EXPORTER_OTLP_TRACES_COMPRESSION";
 const DEFAULT_OTLP_ENDPOINT: &str = "https://otel.determinate.systems";
 const OTLP_INGEST_TOKEN: &str = "8bfa2d8b689352981286f0149c4e55cc0dff30a4f7a735b560e31479904a74e1";
 
+/// True when the build uses the default collector and its token.
+///
+/// A build without the `diagnostics` feature sends spans only to an endpoint that the environment gives.
+const USE_DEFAULT_COLLECTOR: bool = cfg!(feature = "diagnostics");
+
 /// The default of `$NIX_INSTALLER_OTEL_LOG`.
 ///
 /// It is `debug` for this crate: the spans of the actions and of their steps are debug-level.
@@ -89,6 +94,9 @@ impl Otel {
     /// The standard `OTEL_EXPORTER_OTLP_*` variables set the endpoint, the headers, the compression and the timeout.
     /// The defaults fill in what they leave unset.
     ///
+    /// Without the `diagnostics` feature there is no default endpoint and no default token.
+    /// The exporter then starts only when the environment gives an endpoint.
+    ///
     /// `diagnostic_endpoint` is the `--diagnostic-endpoint` of the run.
     /// A user who sets it does not want the default diagnostics.
     /// Thus the spans go only to an endpoint that the environment gives.
@@ -97,6 +105,9 @@ impl Otel {
             return None;
         }
         if diagnostic_endpoint.is_some() && !endpoint_from_env() {
+            return None;
+        }
+        if !USE_DEFAULT_COLLECTOR && !endpoint_from_env() {
             return None;
         }
 
@@ -110,7 +121,8 @@ impl Otel {
             builder = builder.with_compression(opentelemetry_otlp::Compression::Gzip);
         }
         // Headers from the environment are added after these, thus they win.
-        if exports_to_default_collector()
+        if USE_DEFAULT_COLLECTOR
+            && exports_to_default_collector()
             && !env_is_set(ENV_TRACES_HEADERS)
             && !env_is_set(ENV_HEADERS)
         {
