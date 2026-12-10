@@ -19,11 +19,9 @@ impl CommandExecute for SelfTest {
             .await
             .map_err(NixInstallerError::SelfTest)?;
 
+        let shells = crate::self_test::Shell::discover();
         tracing::info!(
-            shells = ?crate::self_test::Shell::discover()
-                .iter()
-                .map(|v| v.executable())
-                .collect::<Vec<_>>(),
+            shells = ?shells.iter().map(|v| v.executable()).collect::<Vec<_>>(),
             "Successfully tested Nix install in all discovered shells."
         );
         Ok(ExitCode::SUCCESS)

@@ -100,14 +100,14 @@ fn a_run_is_one_trace_with_its_errors() {
     let spans = exported_spans(|| {
         let root = super::command_span("install");
         root.in_scope(|| {
-            let child = super::otel_span!("action", otel.name = "execute create_user");
+            let child = tracing::debug_span!("create_user");
             super::record_error(&child, "Command");
         });
     });
 
     assert_eq!(spans.len(), 2);
-    let child = spans.iter().find(|span| span.name == "execute create_user");
-    let child = child.expect("the action span is exported under its `otel.name`");
+    let child = spans.iter().find(|span| span.name == "create_user");
+    let child = child.expect("the action span is exported");
     let root = spans
         .iter()
         .find(|span| span.name == "nix-installer install");
@@ -159,7 +159,7 @@ fn a_run_that_failed_is_kept() {
     let spans = exported_spans(|| {
         let root = super::command_span("install");
         root.in_scope(|| {
-            let _child = super::otel_span!("plan").entered();
+            let _child = tracing::debug_span!("plan").entered();
         });
         super::record_error(&root, "Planner");
     });
@@ -175,7 +175,7 @@ fn a_run_that_succeeded_is_sampled_as_usual() {
     let spans = exported_spans(|| {
         let root = super::command_span("install");
         root.in_scope(|| {
-            let child = super::otel_span!("action");
+            let child = tracing::debug_span!("create_user");
             // An error in one step is not a run that failed.
             super::record_error(&child, "Command");
         });

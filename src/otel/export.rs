@@ -30,9 +30,9 @@ const OTLP_INGEST_TOKEN: &str = "8bfa2d8b689352981286f0149c4e55cc0dff30a4f7a735b
 
 /// The default of `$NIX_INSTALLER_OTEL_LOG`.
 ///
-/// It is `info` for this crate: a debug message can have a path or a URL in it, and those stay on the machine.
-/// It is `info` for detsys-ids-client too: that shows the check-in that a run waits on, and its debug spans have the path of the home directory in them.
-const DEFAULT_FILTER: &str = "otel::nix_installer=info,nix_installer=info,detsys_ids_client=info";
+/// It is `debug` for this crate: the spans of the actions and of their steps are debug-level.
+/// It is `info` for detsys-ids-client: that shows the check-in that a run waits on.
+const DEFAULT_FILTER: &str = "nix_installer=debug,detsys_ids_client=info";
 
 /// The longest time that a run waits at exit for its spans to be sent.
 const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
@@ -181,9 +181,10 @@ impl Otel {
         let directives = std::env::var(ENV_FILTER).unwrap_or_else(|_| DEFAULT_FILTER.to_string());
         let filter = tracing_subscriber::filter::EnvFilter::builder().parse_lossy(directives);
 
-        tracing_opentelemetry::layer()
-            .with_tracer(self.provider.tracer(env!("CARGO_PKG_NAME")))
-            .with_filter(filter)
+        let layer = tracing_opentelemetry::layer()
+            .with_tracer(self.provider.tracer(env!("CARGO_PKG_NAME")));
+
+        SpansOnly(layer).with_filter(filter)
     }
 
     /// Send the spans that are still in the queue, then stop the exporter.
@@ -363,5 +364,93 @@ impl<P: SpanProcessor> SpanProcessor for KeepFailedRuns<P> {
 
     fn set_resource(&mut self, resource: &opentelemetry_sdk::Resource) {
         self.next.set_resource(resource);
+    }
+}
+
+/// Gives the spans to a layer, and not the events.
+///
+/// A log message can have a secret in it, like the arguments of a command.
+/// Thus only spans are exported.
+///
+/// A filter cannot do this.
+/// The value of a field of an event can call a function that has a span.
+/// That span replaces the decision that the filter made for the event.
+struct SpansOnly<L>(L);
+
+impl<S, L> tracing_subscriber::Layer<S> for SpansOnly<L>
+where
+    S: tracing::Subscriber + for<'span> tracing_subscriber::registry::LookupSpan<'span>,
+    L: tracing_subscriber::Layer<S>,
+{
+    fn on_register_dispatch(&self, subscriber: &tracing::Dispatch) {
+        self.0.on_register_dispatch(subscriber);
+    }
+
+    fn on_layer(&mut self, subscriber: &mut S) {
+        self.0.on_layer(subscriber);
+    }
+
+    fn on_event(
+        &self,
+        _event: &tracing::Event<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+    }
+
+    fn on_new_span(
+        &self,
+        attrs: &tracing::span::Attributes<'_>,
+        id: &tracing::span::Id,
+        ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        self.0.on_new_span(attrs, id, ctx);
+    }
+
+    fn on_record(
+        &self,
+        id: &tracing::span::Id,
+        values: &tracing::span::Record<'_>,
+        ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        self.0.on_record(id, values, ctx);
+    }
+
+    fn on_follows_from(
+        &self,
+        id: &tracing::span::Id,
+        follows: &tracing::span::Id,
+        ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        self.0.on_follows_from(id, follows, ctx);
+    }
+
+    fn on_enter(&self, id: &tracing::span::Id, ctx: tracing_subscriber::layer::Context<'_, S>) {
+        self.0.on_enter(id, ctx);
+    }
+
+    fn on_exit(&self, id: &tracing::span::Id, ctx: tracing_subscriber::layer::Context<'_, S>) {
+        self.0.on_exit(id, ctx);
+    }
+
+    fn on_close(&self, id: tracing::span::Id, ctx: tracing_subscriber::layer::Context<'_, S>) {
+        self.0.on_close(id, ctx);
+    }
+
+    fn on_id_change(
+        &self,
+        old: &tracing::span::Id,
+        new: &tracing::span::Id,
+        ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        self.0.on_id_change(old, new, ctx);
+    }
+
+    // `OpenTelemetrySpanExt` finds the layer with this.
+    unsafe fn downcast_raw(&self, id: std::any::TypeId) -> Option<*const ()> {
+        if id == std::any::TypeId::of::<Self>() {
+            return Some(self as *const Self as *const ());
+        }
+        // SAFETY: the caller gives the same guarantees to this call.
+        unsafe { self.0.downcast_raw(id) }
     }
 }

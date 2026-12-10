@@ -15,20 +15,14 @@ Each process that `nix-installer` starts gets a `$TRACEPARENT` too.
 The spans of a run are sent when the run ends.
 When the run failed, each span has `sampling.priority = 1`, so the collector keeps all of the run.
 
-The exported spans have the [`TARGET`] target.
-They do not show in the terminal output.
-An error is recorded as its type name, in `error.type`, and as its [`ErrorDiagnostic`](crate::error::ErrorDiagnostic) text.
-The message of an error can have a secret in it, so it stays on the machine.
+The debug-level spans of this crate are exported, with their fields.
+Log messages are not exported: a message can have a secret in it.
+For the same reason, an error is recorded as its type name and its [`ErrorDiagnostic`](crate::error::ErrorDiagnostic) text, and not as its message.
 */
 
 use std::process::{ExitStatus, Output};
 
 use tracing::Instrument as _;
-
-/// The `tracing` target of the spans that are made for export.
-///
-/// The name does not start with the name of the crate, so the filter of the terminal output does not match it.
-pub const TARGET: &str = "otel::nix_installer";
 
 #[cfg(feature = "diagnostics")]
 const ENV_TRACEPARENT: &str = "TRACEPARENT";
@@ -43,36 +37,32 @@ pub(crate) const ROOT_MARKER: &str = "detsys.trace_root";
 /// The value of `error.type` for an error that has no known type.
 pub(crate) const ERROR_TYPE_OTHER: &str = "_OTHER";
 
-/// Make a span for export.
+/// Set an attribute on the exported span of `span`.
 ///
-/// Each span has the fields of an error, empty, so [`record_error`](crate::otel::record_error) can fill them.
-macro_rules! otel_span {
-    ($name:expr) => {
-        tracing::info_span!(
-            target: $crate::otel::TARGET,
-            $name,
-            otel.status_code = tracing::field::Empty,
-            error.type = tracing::field::Empty,
-            nix_installer.error.diagnostic = tracing::field::Empty,
-        )
-    };
-    ($name:expr, $($fields:tt)+) => {
-        tracing::info_span!(
-            target: $crate::otel::TARGET,
-            $name,
-            otel.status_code = tracing::field::Empty,
-            error.type = tracing::field::Empty,
-            nix_installer.error.diagnostic = tracing::field::Empty,
-            $($fields)+
-        )
-    };
+/// The span does not need to have a field with this name.
+#[cfg(feature = "diagnostics")]
+pub(crate) fn set_attribute(
+    span: &tracing::Span,
+    key: &'static str,
+    value: impl Into<opentelemetry::Value>,
+) {
+    use tracing_opentelemetry::OpenTelemetrySpanExt as _;
+
+    span.set_attribute(key, value);
 }
-pub(crate) use otel_span;
+
+#[cfg(not(feature = "diagnostics"))]
+pub(crate) fn set_attribute<V>(_span: &tracing::Span, _key: &'static str, _value: V) {}
 
 /// Set the status of `span` to an error of the type `error_type`.
 pub(crate) fn record_error(span: &tracing::Span, error_type: &str) {
-    span.record("otel.status_code", "ERROR");
-    span.record("error.type", error_type);
+    #[cfg(feature = "diagnostics")]
+    {
+        use tracing_opentelemetry::OpenTelemetrySpanExt as _;
+
+        span.set_status(opentelemetry::trace::Status::error(""));
+    }
+    set_attribute(span, "error.type", error_type.to_string());
 }
 
 /// Set the status of `span` to an error, if `result` is an error.
@@ -101,22 +91,18 @@ pub(crate) fn record_diagnostic<E: crate::error::ErrorDiagnostic + ?Sized>(
     err: &E,
 ) {
     record_error(span, &err.error_type());
-    span.record("nix_installer.error.diagnostic", err.diagnostic());
+    set_attribute(span, "nix_installer.error.diagnostic", err.diagnostic());
 }
 
 /// The root span of a run, named for its subcommand, like `nix-installer install`.
 ///
 /// Its parent is the context that `$TRACEPARENT` gives, if there is one.
 pub fn command_span(subcommand: &str) -> tracing::Span {
-    let span = tracing::info_span!(
-        target: TARGET,
+    let span = tracing::debug_span!(
         parent: None,
         "command",
         detsys.trace_root = true,
         otel.name = %format!("{} {subcommand}", env!("CARGO_PKG_NAME")),
-        otel.status_code = tracing::field::Empty,
-        error.type = tracing::field::Empty,
-        nix_installer.error.diagnostic = tracing::field::Empty,
         nix_installer.command = subcommand,
         detsys.invocation_id = tracing::field::Empty,
     );
@@ -166,7 +152,7 @@ fn set_parent_from_env(_span: &tracing::Span) {}
 ///
 /// The list is empty when `span` is not in a trace.
 #[cfg(feature = "diagnostics")]
-fn propagation_env(span: &tracing::Span) -> Vec<(&'static str, String)> {
+pub(crate) fn propagation_env(span: &tracing::Span) -> Vec<(&'static str, String)> {
     let fields = export::propagation_fields(span);
 
     [
@@ -180,25 +166,29 @@ fn propagation_env(span: &tracing::Span) -> Vec<(&'static str, String)> {
 }
 
 #[cfg(not(feature = "diagnostics"))]
-fn propagation_env(_span: &tracing::Span) -> Vec<(&'static str, String)> {
+pub(crate) fn propagation_env(_span: &tracing::Span) -> Vec<(&'static str, String)> {
     Vec::new()
+}
+
+/// The name of the program of a command, without its directory, like `launchctl`.
+pub(crate) fn program_name(program: &std::ffi::OsStr) -> String {
+    std::path::Path::new(program)
+        .file_name()
+        .unwrap_or(program)
+        .to_string_lossy()
+        .to_string()
 }
 
 /// The span of one process, named for its program, like `launchctl`.
 ///
-/// The arguments are not recorded: they can have a path or a secret in them.
+/// The arguments are not recorded: they can have a secret in them.
 fn process_span(program: &std::ffi::OsStr) -> tracing::Span {
-    let name = std::path::Path::new(program)
-        .file_name()
-        .unwrap_or(program)
-        .to_string_lossy()
-        .to_string();
+    let name = program_name(program);
 
-    otel_span!(
+    tracing::debug_span!(
         "process",
         otel.name = %name,
         process.executable.name = %name,
-        process.exit.code = tracing::field::Empty,
     )
 }
 
@@ -206,15 +196,15 @@ fn process_span(program: &std::ffi::OsStr) -> tracing::Span {
 ///
 /// An exit code other than zero is not an error here: many commands are a test of the system.
 /// The caller sets the status when the exit code is a failure.
-fn record_exit(span: &tracing::Span, status: Result<&ExitStatus, &std::io::Error>) {
+pub(crate) fn record_exit(span: &tracing::Span, status: Result<&ExitStatus, &std::io::Error>) {
     match status {
         Ok(status) => {
             if let Some(code) = status.code() {
-                span.record("process.exit.code", code);
+                set_attribute(span, "process.exit.code", i64::from(code));
             }
         },
         Err(err) => {
-            span.record("error.type", tracing::field::debug(err.kind()));
+            set_attribute(span, "error.type", format!("{:?}", err.kind()));
         },
     }
 }
@@ -225,33 +215,9 @@ pub(crate) trait TracedCommand {
     async fn traced_output(&mut self) -> std::io::Result<Output>;
     /// The same as `status()`, in a span.
     async fn traced_status(&mut self) -> std::io::Result<ExitStatus>;
-    /// The same as [`traced_output`](Self::traced_output), for a process that must succeed.
-    /// The span has an error status when the process does not start, or exits with a failure.
-    async fn traced_output_checked(&mut self) -> std::io::Result<Output>;
 }
 
 impl TracedCommand for tokio::process::Command {
-    async fn traced_output_checked(&mut self) -> std::io::Result<Output> {
-        let span = process_span(self.as_std().get_program());
-        self.envs(propagation_env(&span));
-
-        let output = self.output().instrument(span.clone()).await;
-        record_exit(&span, output.as_ref().map(|output| &output.status));
-        match &output {
-            Ok(output) if output.status.success() => {},
-            // The type of the error is the exit code, or `signal` when a signal stopped the process.
-            Ok(output) => match output.status.code() {
-                Some(code) => record_error(&span, &code.to_string()),
-                None => record_error(&span, "signal"),
-            },
-            // `record_exit` recorded the type of the error.
-            Err(_) => {
-                span.record("otel.status_code", "ERROR");
-            },
-        }
-        output
-    }
-
     async fn traced_output(&mut self) -> std::io::Result<Output> {
         let span = process_span(self.as_std().get_program());
         self.envs(propagation_env(&span));
@@ -311,14 +277,15 @@ impl TracedRequest for reqwest::RequestBuilder {
 
 /// The span of one HTTP request, as a client.
 ///
-/// Only the parts of the URL that cannot have a secret in them are recorded.
+/// The query of the URL is not recorded: it can have a secret in it.
 fn http_client_span(method: &str, url: &url::Url) -> tracing::Span {
-    let span = otel_span!(
+    let span = tracing::debug_span!(
         "http.client",
         otel.name = method,
         otel.kind = "client",
         http.request.method = method,
         url.scheme = url.scheme(),
+        url.path = url.path(),
         server.address = tracing::field::Empty,
         server.port = tracing::field::Empty,
         http.response.status_code = tracing::field::Empty,
@@ -359,6 +326,14 @@ fn record_http_response(
             record_error(span, error_type);
         },
     }
+}
+
+/// The text of a URL, without its user name and its password.
+pub(crate) fn url_without_credentials(url: &url::Url) -> String {
+    let mut url = url.clone();
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.to_string()
 }
 
 #[cfg(feature = "diagnostics")]
