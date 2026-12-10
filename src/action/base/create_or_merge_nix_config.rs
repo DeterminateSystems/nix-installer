@@ -235,23 +235,12 @@ impl Action for CreateOrMergeNixConfig {
     }
 
     fn tracing_span(&self) -> Span {
-        let span = span!(
+        span!(
             tracing::Level::DEBUG,
             "create_or_merge_nix_config",
             path = tracing::field::display(self.path.display()),
             mode = tracing::field::display(format!("{:#o}", NIX_CONF_MODE)),
-            pending_nix_config = tracing::field::Empty,
-        );
-
-        if tracing::enabled!(tracing::Level::TRACE) {
-            tracing::trace!(parent: &span, pending_nix_config = %self.pending_nix_config
-                    .settings()
-                    .iter()
-                    .map(|(k, v)| format!("{k}=\"{v}\""))
-                    .collect::<Vec<_>>()
-                    .join(","), "Contents (an event and not a field, so that it is not exported)");
-        }
-        span
+        )
     }
 
     fn execute_description(&self) -> Vec<ActionDescription> {
@@ -272,14 +261,16 @@ impl Action for CreateOrMergeNixConfig {
 
     #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
+        // The contents are a log event and not a span field: span fields are exported, and the contents can have a secret.
         if tracing::enabled!(tracing::Level::TRACE) {
-            let span = tracing::Span::current();
-            tracing::trace!(parent: &span, pending_nix_config = %self.pending_nix_config
-                    .settings()
-                    .iter()
-                    .map(|(k, v)| format!("{k}='{v}'"))
-                    .collect::<Vec<_>>()
-                    .join(" "), "Contents (an event and not a field, so that it is not exported)");
+            let pending_nix_config = self
+                .pending_nix_config
+                .settings()
+                .iter()
+                .map(|(k, v)| format!("{k}='{v}'"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            tracing::trace!(%pending_nix_config, "Nix configuration to merge");
         }
 
         // Create a temporary file in the same directory as the one

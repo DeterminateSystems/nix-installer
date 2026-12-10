@@ -160,7 +160,7 @@ impl Action for CreateOrInsertIntoFile {
     }
 
     fn tracing_span(&self) -> Span {
-        let span = span!(
+        span!(
             tracing::Level::DEBUG,
             "create_or_insert_file",
             path = tracing::field::display(self.path.display()),
@@ -169,13 +169,7 @@ impl Action for CreateOrInsertIntoFile {
             mode = self
                 .mode
                 .map(|v| tracing::field::display(format!("{:#o}", v))),
-            buf = tracing::field::Empty,
-        );
-
-        if tracing::enabled!(tracing::Level::TRACE) {
-            tracing::trace!(parent: &span, buf = %&self.buf, "Contents (an event and not a field, so that it is not exported)");
-        }
-        span
+        )
     }
 
     fn execute_description(&self) -> Vec<ActionDescription> {
@@ -184,6 +178,9 @@ impl Action for CreateOrInsertIntoFile {
 
     #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
+        // The contents are a log event and not a span field: span fields are exported, and the contents can have a secret.
+        tracing::trace!(buf = %self.buf, "File contents");
+
         let Self {
             path,
             user,

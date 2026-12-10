@@ -164,17 +164,12 @@ impl Action for CreateVolumeService {
     }
 
     fn tracing_span(&self) -> Span {
-        let span = span!(
+        span!(
             tracing::Level::DEBUG,
             "create_volume_service",
             path = tracing::field::display(self.path.display()),
-            buf = tracing::field::Empty,
-        );
-
-        if tracing::enabled!(tracing::Level::TRACE) {
-            tracing::trace!(parent: &span, buf = %&self.apfs_volume_label, "Contents (an event and not a field, so that it is not exported)");
-        }
-        span
+            apfs_volume_label = %self.apfs_volume_label,
+        )
     }
 
     fn execute_description(&self) -> Vec<ActionDescription> {
