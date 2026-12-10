@@ -37,6 +37,7 @@ const ENV_TRACESTATE: &str = "TRACESTATE";
 
 /// The attribute that lets a span without a parent start a trace.
 /// Give it to a root span as a field: `detsys.trace_root = true`.
+#[cfg(feature = "diagnostics")]
 pub(crate) const ROOT_MARKER: &str = "detsys.trace_root";
 
 /// The value of `error.type` for an error that has no known type.
