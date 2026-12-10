@@ -478,8 +478,9 @@ The trace includes:
 - The name and the exit code of each program the installer ran (_not_ the arguments)
 - The host, the path, and the status code of each HTTP request (_not_ the query)
 - A high level description of what a failure was, like if a specific command failed
+- The log lines of the run, at the debug level and above
 
-The trace does not include log messages, file contents, or error messages.
+The trace does not include file contents or the arguments of the programs that have a secret.
 
 If the `TRACEPARENT` environment variable is set, the run is a part of that trace.
 The installer gives a `TRACEPARENT` to each program it runs.

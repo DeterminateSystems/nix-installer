@@ -17,8 +17,11 @@ The spans of a run are sent when the run ends.
 When the run failed, each span has `sampling.priority = 1`, so the collector keeps all of the run.
 
 The debug-level spans of this crate are exported, with their fields.
-Log messages are not exported: a message can have a secret in it.
-For the same reason, an error is recorded as its type name and its [`ErrorDiagnostic`](crate::error::ErrorDiagnostic) text, and not as its message.
+The log lines at the debug level and above are exported too, as span events.
+A value that can be a secret must be in a trace-level log line, and not in a span field or a debug-level log line.
+
+On a span, an error is recorded as its type name and its [`ErrorDiagnostic`](crate::error::ErrorDiagnostic) text.
+The message of an error is exported only where a log line has it.
 */
 
 #[cfg(test)]
@@ -557,7 +560,7 @@ impl Otel {
         Some(Self { provider })
     }
 
-    /// The tracing layer that turns spans into OpenTelemetry spans.
+    /// The tracing layer that turns spans into OpenTelemetry spans, and the log lines in a span into its span events.
     ///
     /// It has its own filter, from `$NIX_INSTALLER_OTEL_LOG`, so the terminal output and the exported spans can differ.
     pub fn layer<S>(&self) -> impl tracing_subscriber::Layer<S>
@@ -569,10 +572,9 @@ impl Otel {
         let directives = std::env::var(ENV_FILTER).unwrap_or_else(|_| DEFAULT_FILTER.to_string());
         let filter = tracing_subscriber::filter::EnvFilter::builder().parse_lossy(directives);
 
-        let layer = tracing_opentelemetry::layer()
-            .with_tracer(self.provider.tracer(env!("CARGO_PKG_NAME")));
-
-        SpansOnly(layer).with_filter(filter)
+        tracing_opentelemetry::layer()
+            .with_tracer(self.provider.tracer(env!("CARGO_PKG_NAME")))
+            .with_filter(filter)
     }
 
     /// Send the spans that are still in the queue, then stop the exporter.
@@ -770,93 +772,5 @@ impl<P: SpanProcessor> SpanProcessor for KeepFailedRuns<P> {
 
     fn set_resource(&mut self, resource: &opentelemetry_sdk::Resource) {
         self.next.set_resource(resource);
-    }
-}
-
-/// Gives the spans to a layer, and not the events.
-///
-/// A log message can have a secret in it, like the arguments of a command.
-/// Thus only spans are exported.
-///
-/// A filter cannot do this.
-/// The value of a field of an event can call a function that has a span.
-/// That span replaces the decision that the filter made for the event.
-struct SpansOnly<L>(L);
-
-impl<S, L> tracing_subscriber::Layer<S> for SpansOnly<L>
-where
-    S: tracing::Subscriber + for<'span> tracing_subscriber::registry::LookupSpan<'span>,
-    L: tracing_subscriber::Layer<S>,
-{
-    fn on_register_dispatch(&self, subscriber: &tracing::Dispatch) {
-        self.0.on_register_dispatch(subscriber);
-    }
-
-    fn on_layer(&mut self, subscriber: &mut S) {
-        self.0.on_layer(subscriber);
-    }
-
-    fn on_event(
-        &self,
-        _event: &tracing::Event<'_>,
-        _ctx: tracing_subscriber::layer::Context<'_, S>,
-    ) {
-    }
-
-    fn on_new_span(
-        &self,
-        attrs: &tracing::span::Attributes<'_>,
-        id: &tracing::span::Id,
-        ctx: tracing_subscriber::layer::Context<'_, S>,
-    ) {
-        self.0.on_new_span(attrs, id, ctx);
-    }
-
-    fn on_record(
-        &self,
-        id: &tracing::span::Id,
-        values: &tracing::span::Record<'_>,
-        ctx: tracing_subscriber::layer::Context<'_, S>,
-    ) {
-        self.0.on_record(id, values, ctx);
-    }
-
-    fn on_follows_from(
-        &self,
-        id: &tracing::span::Id,
-        follows: &tracing::span::Id,
-        ctx: tracing_subscriber::layer::Context<'_, S>,
-    ) {
-        self.0.on_follows_from(id, follows, ctx);
-    }
-
-    fn on_enter(&self, id: &tracing::span::Id, ctx: tracing_subscriber::layer::Context<'_, S>) {
-        self.0.on_enter(id, ctx);
-    }
-
-    fn on_exit(&self, id: &tracing::span::Id, ctx: tracing_subscriber::layer::Context<'_, S>) {
-        self.0.on_exit(id, ctx);
-    }
-
-    fn on_close(&self, id: tracing::span::Id, ctx: tracing_subscriber::layer::Context<'_, S>) {
-        self.0.on_close(id, ctx);
-    }
-
-    fn on_id_change(
-        &self,
-        old: &tracing::span::Id,
-        new: &tracing::span::Id,
-        ctx: tracing_subscriber::layer::Context<'_, S>,
-    ) {
-        self.0.on_id_change(old, new, ctx);
-    }
-
-    // `OpenTelemetrySpanExt` finds the layer with this.
-    unsafe fn downcast_raw(&self, id: std::any::TypeId) -> Option<*const ()> {
-        if id == std::any::TypeId::of::<Self>() {
-            return Some(self as *const Self as *const ());
-        }
-        // SAFETY: the caller gives the same guarantees to this call.
-        unsafe { self.0.downcast_raw(id) }
     }
 }

@@ -177,7 +177,7 @@ impl Action for CreateOrInsertIntoFile {
     }
 
     async fn execute(&mut self) -> Result<(), ActionError> {
-        // The contents are a log event and not a span field: span fields are exported, and the contents can have a secret.
+        // The contents can have a secret, thus they are a trace-level log line: the trace has span fields and log lines from the debug level up.
         tracing::trace!(buf = %self.buf, "File contents");
 
         let Self {
