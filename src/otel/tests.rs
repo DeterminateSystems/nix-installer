@@ -254,3 +254,18 @@ async fn a_spawned_process_has_a_span() {
     assert!(matches!(span.status, Status::Error { .. }));
     assert_eq!(attribute(span, "process.exit.code").as_deref(), Some("1"));
 }
+
+#[test]
+fn an_action_span_has_its_operation_in_its_name() {
+    let spans = exported_spans(|| {
+        let root = super::command_span("install");
+        root.in_scope(|| {
+            let action = tracing::debug_span!("create_user");
+            super::set_attribute(&action, super::ACTION_OPERATION, "execute");
+            let _other = tracing::debug_span!("write_receipt").entered();
+        });
+    });
+
+    assert!(spans.iter().any(|span| span.name == "execute create_user"));
+    assert!(spans.iter().any(|span| span.name == "write_receipt"));
+}

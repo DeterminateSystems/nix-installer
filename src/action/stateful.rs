@@ -24,8 +24,10 @@ where
 }
 
 /// Record on the span of an action which operation runs in it: `execute` or `revert`.
+///
+/// The exported span gets the operation in its name, like `execute create_user`.
 fn record_operation(span: &Span, operation: &'static str) {
-    crate::otel::set_attribute(span, "nix_installer.action.operation", operation);
+    crate::otel::set_attribute(span, crate::otel::ACTION_OPERATION, operation);
 }
 
 impl StatefulAction<Box<dyn Action>> {
@@ -60,7 +62,6 @@ impl StatefulAction<Box<dyn Action>> {
     /// Perform any execution steps
     ///
     /// You should prefer this ([`try_execute`][StatefulAction::try_execute]) over [`execute`][Action::execute] as it handles [`ActionState`] and does tracing
-    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn try_execute(&mut self) -> Result<(), ActionError> {
         match self.state {
             ActionState::Completed => {
@@ -91,7 +92,6 @@ impl StatefulAction<Box<dyn Action>> {
     /// Perform any revert steps
     ///
     /// You should prefer this ([`try_revert`][StatefulAction::try_revert]) over [`revert`][Action::revert] as it handles [`ActionState`] and does tracing
-    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn try_revert(&mut self) -> Result<(), ActionError> {
         match self.state {
             ActionState::Uncompleted => {
@@ -171,22 +171,22 @@ where
     ///
     /// You should prefer this ([`try_execute`][StatefulAction::try_execute]) over [`execute`][Action::execute] as it handles [`ActionState`] and does tracing
     pub async fn try_execute(&mut self) -> Result<(), ActionError> {
-        let span = self.action.tracing_span();
         match self.state {
             ActionState::Completed => {
                 tracing::trace!(
-                    parent: &span,
                     "Completed: (Already done) {}",
                     self.action.tracing_synopsis()
                 );
                 Ok(())
             },
             ActionState::Skipped => {
-                tracing::trace!(parent: &span, "Skipped: {}", self.action.tracing_synopsis());
+                tracing::trace!("Skipped: {}", self.action.tracing_synopsis());
                 Ok(())
             },
             _ => {
                 self.state = ActionState::Progress;
+                // The span starts only when the action runs: a span that is never entered is still exported.
+                let span = self.action.tracing_span();
                 tracing::debug!(
                     parent: &span,
                     "Executing: {}",
@@ -210,22 +210,22 @@ where
     ///
     /// You should prefer this ([`try_revert`][StatefulAction::try_revert]) over [`revert`][Action::revert] as it handles [`ActionState`] and does tracing
     pub async fn try_revert(&mut self) -> Result<(), ActionError> {
-        let span = self.action.tracing_span();
         match self.state {
             ActionState::Uncompleted => {
                 tracing::trace!(
-                    parent: &span,
                     "Reverted: (Already done) {}",
                     self.action.tracing_synopsis()
                 );
                 Ok(())
             },
             ActionState::Skipped => {
-                tracing::trace!(parent: &span, "Skipped: {}", self.action.tracing_synopsis());
+                tracing::trace!("Skipped: {}", self.action.tracing_synopsis());
                 Ok(())
             },
             _ => {
                 self.state = ActionState::Progress;
+                // The span starts only when the action runs: a span that is never entered is still exported.
+                let span = self.action.tracing_span();
                 tracing::debug!(
                     parent: &span,
                     "Reverting: {}",

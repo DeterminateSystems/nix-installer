@@ -48,6 +48,9 @@ const ENV_TRACESTATE: &str = "TRACESTATE";
 /// Give it to a root span as a field: `detsys.trace_root = true`.
 pub(crate) const ROOT_MARKER: &str = "detsys.trace_root";
 
+/// The attribute that has the operation of an action span: `plan`, `execute`, or `revert`.
+pub(crate) const ACTION_OPERATION: &str = "nix_installer.action.operation";
+
 /// The value of `error.type` for an error that has no known type.
 pub(crate) const ERROR_TYPE_OTHER: &str = "_OTHER";
 
@@ -664,6 +667,23 @@ fn propagation_fields(span: &tracing::Span) -> HashMap<String, String> {
     fields
 }
 
+/// Put the operation of an action span in its name, like `execute create_user`.
+///
+/// The span of an action has the name of the action, and one action has a span for each operation.
+/// The name of a `tracing` span cannot change after the span starts, thus the exported name is set here.
+fn with_operation_in_name(mut span: SpanData) -> SpanData {
+    let operation = span
+        .attributes
+        .iter()
+        .find(|kv| kv.key.as_str() == ACTION_OPERATION)
+        .map(|kv| kv.value.as_str().into_owned());
+    if let Some(operation) = operation {
+        span.name = format!("{operation} {}", span.name).into();
+    }
+
+    span
+}
+
 /// The span attribute that tells a collector to keep a span that its sampling would drop.
 const SAMPLING_PRIORITY: &str = "sampling.priority";
 
@@ -711,6 +731,7 @@ impl<P: SpanProcessor> SpanProcessor for KeepFailedRuns<P> {
     }
 
     fn on_end(&self, span: SpanData) {
+        let span = with_operation_in_name(span);
         let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
         let Some(spans) = held.as_mut() else {
             drop(held);
