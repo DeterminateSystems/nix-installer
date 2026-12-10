@@ -401,11 +401,15 @@ fn record_http_response(
     }
 }
 
-/// The text of a URL, without its user name and its password.
+/// The text of a URL, without its user name, its password, its query, and its fragment.
+///
+/// Each of those parts can have a secret in it.
 pub(crate) fn url_without_credentials(url: &url::Url) -> String {
     let mut url = url.clone();
     let _ = url.set_username("");
     let _ = url.set_password(None);
+    url.set_query(None);
+    url.set_fragment(None);
     url.to_string()
 }
 
@@ -466,6 +470,11 @@ fn export_enabled_in(var: impl Fn(&str) -> Option<String>) -> bool {
     !(sdk_disabled || telemetry_disabled || endpoint_emptied)
 }
 
+/// True when the `--diagnostic-endpoint` of the run is empty, which turns all diagnostics off.
+fn diagnostics_turned_off(diagnostic_endpoint: Option<&str>) -> bool {
+    diagnostic_endpoint.is_some_and(|endpoint| endpoint.trim().is_empty())
+}
+
 /// True when the environment gives its own endpoint for the spans.
 fn endpoint_from_env() -> bool {
     env_is_set(ENV_TRACES_ENDPOINT) || env_is_set(ENV_ENDPOINT)
@@ -492,10 +501,11 @@ impl Otel {
     /// The exporter then starts only when the environment gives an endpoint.
     ///
     /// `diagnostic_endpoint` is the `--diagnostic-endpoint` of the run.
-    /// A user who sets it does not want the default diagnostics.
+    /// An empty value turns all diagnostics off, thus no spans are sent.
+    /// A user who sets another value does not want the default diagnostics.
     /// Thus the spans go only to an endpoint that the environment gives.
     pub fn init(diagnostic_endpoint: Option<&str>) -> Option<Self> {
-        if !export_enabled() {
+        if !export_enabled() || diagnostics_turned_off(diagnostic_endpoint) {
             return None;
         }
         if diagnostic_endpoint.is_some() && !endpoint_from_env() {

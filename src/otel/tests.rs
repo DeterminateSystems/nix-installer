@@ -269,3 +269,24 @@ fn an_action_span_has_its_operation_in_its_name() {
     assert!(spans.iter().any(|span| span.name == "execute create_user"));
     assert!(spans.iter().any(|span| span.name == "write_receipt"));
 }
+
+#[test]
+fn an_empty_diagnostic_endpoint_turns_the_export_off() {
+    assert!(super::diagnostics_turned_off(Some("")));
+    assert!(super::diagnostics_turned_off(Some(" ")));
+
+    assert!(!super::diagnostics_turned_off(None));
+    assert!(!super::diagnostics_turned_off(Some(
+        "https://example.org/diagnostics"
+    )));
+}
+
+#[test]
+fn a_url_is_recorded_without_its_secret_parts() {
+    let url = url::Url::parse("https://user:pass@proxy.example.org:8080/path?token=abc#frag");
+
+    assert_eq!(
+        super::url_without_credentials(&url.unwrap()),
+        "https://proxy.example.org:8080/path"
+    );
+}
