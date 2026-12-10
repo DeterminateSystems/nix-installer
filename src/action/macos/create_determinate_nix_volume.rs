@@ -263,10 +263,16 @@ impl Action for CreateDeterminateNixVolume {
             .await
             .map_err(Self::error)?;
 
-        self.kickstart_launchctl_service
-            .try_execute()
-            .await
-            .map_err(Self::error)?;
+        if self.bootstrap_volume.inner().newly_loaded() {
+            // launchd started the service when it loaded it, because the plist has `RunAtLoad`.
+            // If we start the service again in less than the launchd throttle interval, `launchctl kickstart` waits 10 seconds.
+            self.kickstart_launchctl_service.state = crate::action::ActionState::Skipped;
+        } else {
+            self.kickstart_launchctl_service
+                .try_execute()
+                .await
+                .map_err(Self::error)?;
+        }
 
         self.enable_ownership
             .try_execute()
