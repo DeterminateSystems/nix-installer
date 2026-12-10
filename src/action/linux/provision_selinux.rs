@@ -9,12 +9,12 @@ use crate::execute_command;
 use crate::action::{Action, ActionDescription, StatefulAction};
 use crate::util::OnMissing;
 
-pub const SELINUX_POLICY_PP_CONTENT: &[u8] = include_bytes!("selinux/nix.pp");
-pub const DETERMINATE_SELINUX_POLICY_PP_CONTENT: &[u8] =
-    include_bytes!("selinux/determinate-nix.pp");
+pub const SELINUX_POLICY_CIL_CONTENT: &[u8] = include_bytes!("selinux/nix.cil");
+pub const DETERMINATE_SELINUX_POLICY_CIL_CONTENT: &[u8] =
+    include_bytes!("selinux/determinate-nix.cil");
 
 /**
-Provision the selinux/nix.pp for SELinux compatibility
+Provision a native CIL policy for SELinux compatibility
 */
 #[derive(Debug, serde::Deserialize, serde::Serialize, Clone)]
 #[serde(tag = "action_name", rename = "provision_selinux")]
