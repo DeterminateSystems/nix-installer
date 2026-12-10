@@ -54,7 +54,7 @@ pub struct CreateOrMergeNixConfig {
 }
 
 impl CreateOrMergeNixConfig {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_or_merge_nix_config", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         path: impl AsRef<Path>,
         pending_nix_config: NixConfig,
@@ -259,7 +259,6 @@ impl Action for CreateOrMergeNixConfig {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         // The contents are a log event and not a span field: span fields are exported, and the contents can have a secret.
         if tracing::enabled!(tracing::Level::TRACE) {
@@ -488,7 +487,6 @@ impl Action for CreateOrMergeNixConfig {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         crate::util::remove_file(&self.path, OnMissing::Ignore)
             .await

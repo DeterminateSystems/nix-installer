@@ -19,7 +19,7 @@ pub struct DeleteUser {
 }
 
 impl DeleteUser {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "delete_user", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(name: String) -> Result<StatefulAction<Self>, ActionError> {
         let this = Self { name: name.clone() };
 
@@ -72,7 +72,6 @@ impl Action for DeleteUser {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         match OperatingSystem::host() {
             OperatingSystem::MacOSX { .. } | OperatingSystem::Darwin => {
@@ -110,7 +109,6 @@ impl Action for DeleteUser {
         vec![]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         Ok(())
     }

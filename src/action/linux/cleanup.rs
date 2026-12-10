@@ -18,7 +18,7 @@ pub struct Cleanup {
 }
 
 impl Cleanup {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "cleanup", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         let remove_scratch_dir = RemoveDirectory::plan(crate::settings::SCRATCH_DIR)
             .await
@@ -59,7 +59,6 @@ impl Action for Cleanup {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.remove_scratch_dir.try_execute().await?;
 
@@ -97,7 +96,6 @@ impl Action for Cleanup {
         vec![]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         Ok(())
     }

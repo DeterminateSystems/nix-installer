@@ -24,7 +24,7 @@ pub struct AddUserToGroup {
 }
 
 impl AddUserToGroup {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "add_user_to_group", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         name: String,
         uid: u32,
@@ -196,7 +196,6 @@ impl Action for AddUserToGroup {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         use target_lexicon::OperatingSystem;
         match OperatingSystem::host() {
@@ -275,7 +274,6 @@ impl Action for AddUserToGroup {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let Self {
             name,

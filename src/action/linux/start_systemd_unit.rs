@@ -18,7 +18,7 @@ pub struct StartSystemdUnit {
 }
 
 impl StartSystemdUnit {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "start_systemd_unit", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         unit: impl AsRef<str>,
         enable: bool,
@@ -71,7 +71,6 @@ impl Action for StartSystemdUnit {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self { unit, enable } = self;
 
@@ -113,7 +112,6 @@ impl Action for StartSystemdUnit {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 

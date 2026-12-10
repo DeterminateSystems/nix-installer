@@ -29,7 +29,7 @@ pub struct ConfigureUpstreamInitService {
 }
 
 impl ConfigureUpstreamInitService {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_upstream_init_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         init: InitSystem,
         start_daemon: bool,
@@ -116,7 +116,6 @@ impl Action for ConfigureUpstreamInitService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.configure_init_service
             .try_execute()
@@ -133,7 +132,6 @@ impl Action for ConfigureUpstreamInitService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         self.configure_init_service.try_revert().await?;
 

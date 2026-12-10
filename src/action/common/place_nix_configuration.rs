@@ -42,7 +42,7 @@ pub struct PlaceNixConfiguration {
 }
 
 impl PlaceNixConfiguration {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "place_nix_configuration", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         nix_build_group_name: String,
         proxy: Option<Url>,
@@ -348,7 +348,6 @@ impl Action for PlaceNixConfiguration {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.create_directory
             .try_execute()
@@ -392,7 +391,6 @@ impl Action for PlaceNixConfiguration {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
         if let Err(err) = self.create_or_merge_custom_nix_config.try_revert().await {

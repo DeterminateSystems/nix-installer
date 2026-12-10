@@ -32,7 +32,7 @@ pub struct EncryptApfsVolume {
 }
 
 impl EncryptApfsVolume {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "encrypt_apfs_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         distribution: Distribution,
         disk: impl AsRef<Path>,

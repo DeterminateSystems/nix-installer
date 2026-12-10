@@ -33,7 +33,7 @@ pub struct ConfigureDeterminateNixdInitService {
 }
 
 impl ConfigureDeterminateNixdInitService {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "configure_determinate_nixd_init_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         init: InitSystem,
         start_daemon: bool,
@@ -144,7 +144,6 @@ impl Action for ConfigureDeterminateNixdInitService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.configure_init_service
             .try_execute()
@@ -161,7 +160,6 @@ impl Action for ConfigureDeterminateNixdInitService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         self.configure_init_service.try_revert().await?;
 

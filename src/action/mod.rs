@@ -64,7 +64,7 @@ pub struct MyAction {
 
 
 impl MyAction {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "my_action", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         Ok(Self { my_field: "my field".to_string() }.into())
     }
@@ -93,7 +93,6 @@ impl Action for MyAction {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         // Execute steps ...
         Ok(())
@@ -103,7 +102,6 @@ impl Action for MyAction {
          vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         // Revert steps...
         Ok(())

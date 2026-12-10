@@ -20,7 +20,7 @@ pub struct CreateApfsVolume {
 }
 
 impl CreateApfsVolume {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         disk: impl AsRef<Path>,
         name: String,
@@ -81,7 +81,6 @@ impl Action for CreateApfsVolume {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             disk,
@@ -123,7 +122,6 @@ impl Action for CreateApfsVolume {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let currently_mounted = {
             let the_plist = DiskUtilInfoOutput::for_volume_name(&self.name)

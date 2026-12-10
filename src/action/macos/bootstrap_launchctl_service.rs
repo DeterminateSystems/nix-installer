@@ -27,7 +27,7 @@ pub struct BootstrapLaunchctlService {
 }
 
 impl BootstrapLaunchctlService {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "bootstrap_launchctl_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(service: &str, path: &str) -> Result<StatefulAction<Self>, ActionError> {
         let service = service.to_owned();
         let path = PathBuf::from(path);
@@ -95,7 +95,6 @@ impl Action for BootstrapLaunchctlService {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             service,
@@ -141,7 +140,6 @@ impl Action for BootstrapLaunchctlService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         crate::action::macos::retry_bootout(DARWIN_LAUNCHD_DOMAIN, &self.service)
             .await

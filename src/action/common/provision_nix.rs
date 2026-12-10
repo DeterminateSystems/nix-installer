@@ -27,7 +27,7 @@ pub struct ProvisionNix {
 }
 
 impl ProvisionNix {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "provision_nix", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(settings: &CommonSettings) -> Result<StatefulAction<Self>, ActionError> {
         let fetch_nix = FetchAndUnpackNix::plan(
             settings.distribution(),
@@ -90,7 +90,6 @@ impl Action for ProvisionNix {
         buf
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         // We fetch nix while doing the rest, then move it over.
         let mut fetch_nix_clone = self.fetch_nix.clone();
@@ -136,7 +135,6 @@ impl Action for ProvisionNix {
         buf
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 

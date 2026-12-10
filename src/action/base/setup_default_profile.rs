@@ -24,7 +24,7 @@ pub struct SetupDefaultProfile {
 }
 
 impl SetupDefaultProfile {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "setup_default_profile", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(unpacked_path: PathBuf) -> Result<StatefulAction<Self>, ActionError> {
         Ok(Self { unpacked_path }.into())
     }
@@ -52,7 +52,6 @@ impl Action for SetupDefaultProfile {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let (nix_pkg, nss_ca_cert_pkg) =
             ConfigureNix::find_nix_and_ca_cert(&self.unpacked_path).await?;
@@ -146,7 +145,6 @@ impl Action for SetupDefaultProfile {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         std::env::remove_var("NIX_SSL_CERT_FILE");
 

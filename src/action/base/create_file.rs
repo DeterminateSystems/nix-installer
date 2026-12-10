@@ -33,7 +33,7 @@ pub struct CreateFile {
 }
 
 impl CreateFile {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_file", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         path: impl AsRef<Path>,
         user: impl Into<Option<String>>,
@@ -171,7 +171,6 @@ impl Action for CreateFile {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         // The contents are a log event and not a span field: span fields are exported, and the contents can have a secret.
         tracing::trace!(buf = %self.buf, "File contents");
@@ -241,7 +240,6 @@ impl Action for CreateFile {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let Self {
             path,

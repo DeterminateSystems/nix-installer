@@ -113,7 +113,7 @@ impl ConfigureInitService {
         Ok(())
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "configure_init_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         init: InitSystem,
         start_daemon: bool,
@@ -270,7 +270,6 @@ impl Action for ConfigureInitService {
         vec
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             init,
@@ -532,7 +531,6 @@ impl Action for ConfigureInitService {
         }
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 

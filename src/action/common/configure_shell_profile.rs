@@ -24,7 +24,7 @@ pub struct ConfigureShellProfile {
 }
 
 impl ConfigureShellProfile {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "configure_shell_profile", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         locations: ShellProfileLocations,
     ) -> Result<StatefulAction<Self>, ActionError> {
@@ -202,7 +202,6 @@ impl Action for ConfigureShellProfile {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         for create_directory in &mut self.create_directories {
             create_directory.try_execute().await?;
@@ -256,7 +255,6 @@ impl Action for ConfigureShellProfile {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut set = JoinSet::new();
         let mut errors = vec![];

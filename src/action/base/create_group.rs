@@ -19,7 +19,7 @@ pub struct CreateGroup {
 }
 
 impl CreateGroup {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_group", fields(nix_installer.action.operation = "plan"))]
     pub fn plan(name: String, gid: u32) -> Result<StatefulAction<Self>, ActionError> {
         let this = Self {
             name: name.clone(),
@@ -86,7 +86,6 @@ impl Action for CreateGroup {
         )
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self { name, gid } = self;
 
@@ -153,7 +152,6 @@ impl Action for CreateGroup {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let Self { name, gid: _ } = self;
 

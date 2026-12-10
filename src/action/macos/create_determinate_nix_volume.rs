@@ -50,7 +50,7 @@ pub struct CreateDeterminateNixVolume {
 }
 
 impl CreateDeterminateNixVolume {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_determinate_nix_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         disk: impl AsRef<Path>,
         name: String,
@@ -179,7 +179,6 @@ impl Action for CreateDeterminateNixVolume {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.create_directory
             .try_execute()
@@ -308,7 +307,6 @@ impl Action for CreateDeterminateNixVolume {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 

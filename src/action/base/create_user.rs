@@ -28,7 +28,7 @@ pub struct CreateUser {
 }
 
 impl CreateUser {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_user", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         name: String,
         uid: u32,
@@ -121,7 +121,6 @@ impl Action for CreateUser {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             name,
@@ -210,7 +209,6 @@ impl Action for CreateUser {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         match OperatingSystem::host() {
             OperatingSystem::MacOSX { .. } | OperatingSystem::Darwin => {
@@ -245,7 +243,7 @@ impl Action for CreateUser {
     }
 }
 
-#[tracing::instrument(level = "debug")]
+#[tracing::instrument]
 async fn execute_dscl_retry_on_specific_errors(dscl_args: &[&str]) -> Result<(), ActionErrorKind> {
     let mut retry_tokens: usize = 10;
     loop {
