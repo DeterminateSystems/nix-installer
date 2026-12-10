@@ -473,12 +473,14 @@ The trace includes:
 
 - The installer version, the OS, and the architecture
 - Which subcommand ran (like `install` or `uninstall`), and which planner is used
-- Each step of the run and how long it took
+- Each step of the run, how long it took, and its details, like the file paths and the user names it used
 - The name and the exit code of each program the installer ran (_not_ the arguments)
-- The host and the status code of each HTTP request (_not_ the path)
+- The host, the path, and the status code of each HTTP request (_not_ the query)
 - A high level description of what a failure was, like if a specific command failed
 
-The trace does not include the name or the ID of your host.
+The trace does not include log messages, file contents, or error messages.
+
+The trace also does not include the name or the ID of your host.
 
 If the `TRACEPARENT` environment variable is set, the run is a part of that trace.
 The installer gives a `TRACEPARENT` to each program it runs.
