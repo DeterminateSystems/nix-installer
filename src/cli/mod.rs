@@ -210,6 +210,9 @@ pub fn ensure_root() -> eyre::Result<()> {
                 key if key.starts_with("NIX_INSTALLER") => true,
                 // Our own environments
                 key if key.starts_with("DETSYS_") => true,
+                // The trace that this run is a part of, and the configuration of its export
+                "TRACEPARENT" | "TRACESTATE" => true,
+                key if key.starts_with("OTEL_") => true,
                 _ => false,
             };
             if preserve {
