@@ -70,7 +70,7 @@ pub(crate) async fn prompt(
     term.flush()?;
 
     // The time that the user takes to answer is its own span.
-    let input = crate::otel::otel_span!("prompt").in_scope(read_line)?;
+    let input = tracing::debug_span!("prompt").in_scope(read_line)?;
 
     let r = match &*input.to_lowercase() {
         "y" | "yes" => PromptChoice::Yes,

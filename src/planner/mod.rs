@@ -177,7 +177,7 @@ pub enum BuiltinPlanner {
 impl BuiltinPlanner {
     /// Heuristically determine the default planner for the target system
     pub async fn default() -> Result<Self, PlannerError> {
-        let span = crate::otel::otel_span!("detect_planner");
+        let span = tracing::debug_span!("detect_planner");
         crate::otel::in_span(span, Self::detect()).await
     }
 
@@ -263,7 +263,7 @@ impl BuiltinPlanner {
     }
 
     pub async fn plan(self) -> Result<InstallPlan, NixInstallerError> {
-        let span = crate::otel::otel_span!(
+        let span = tracing::debug_span!(
             "plan",
             nix_installer.planner = self.typetag_name(),
             nix_installer.determinate = self.common_settings().distribution().is_determinate(),
