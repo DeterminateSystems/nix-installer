@@ -1,6 +1,11 @@
-use super::export::{export_enabled_in, propagation_fields, remote_context, RootSampler};
+use super::export::{
+    export_enabled_in, propagation_fields, remote_context, KeepFailedRuns, RootSampler,
+    SAMPLING_PRIORITY,
+};
 use opentelemetry::trace::{Status, TraceContextExt as _, TracerProvider as _};
-use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider, SpanData};
+use opentelemetry_sdk::trace::{
+    InMemorySpanExporter, Sampler, SdkTracerProvider, SimpleSpanProcessor, SpanData,
+};
 use tracing_subscriber::layer::SubscriberExt as _;
 
 const TRACEPARENT: &str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
@@ -70,7 +75,9 @@ fn no_traceparent_gives_no_context() {
 fn exported_spans(f: impl FnOnce()) -> Vec<SpanData> {
     let exporter = InMemorySpanExporter::default();
     let provider = SdkTracerProvider::builder()
-        .with_simple_exporter(exporter.clone())
+        .with_span_processor(KeepFailedRuns::new(SimpleSpanProcessor::new(
+            exporter.clone(),
+        )))
         .with_sampler(Sampler::ParentBased(Box::new(RootSampler)))
         .build();
     let subscriber = tracing_subscriber::registry()
@@ -145,4 +152,37 @@ fn a_process_gets_the_context_of_its_span() {
         let cx = remote_context(fields.get("traceparent").map(String::as_str), None).unwrap();
         assert!(!cx.span().span_context().is_sampled());
     });
+}
+
+#[test]
+fn a_run_that_failed_is_kept() {
+    let spans = exported_spans(|| {
+        let root = super::command_span("install");
+        root.in_scope(|| {
+            let _child = super::otel_span!("plan").entered();
+        });
+        super::record_error(&root, "Planner");
+    });
+
+    assert_eq!(spans.len(), 2);
+    for span in &spans {
+        assert_eq!(attribute(span, SAMPLING_PRIORITY).as_deref(), Some("1"));
+    }
+}
+
+#[test]
+fn a_run_that_succeeded_is_sampled_as_usual() {
+    let spans = exported_spans(|| {
+        let root = super::command_span("install");
+        root.in_scope(|| {
+            let child = super::otel_span!("action");
+            // An error in one step is not a run that failed.
+            super::record_error(&child, "Command");
+        });
+    });
+
+    assert_eq!(spans.len(), 2);
+    for span in &spans {
+        assert_eq!(attribute(span, SAMPLING_PRIORITY), None);
+    }
 }

@@ -3,12 +3,15 @@
 use std::collections::HashMap;
 
 use opentelemetry::propagation::TextMapPropagator as _;
-use opentelemetry::trace::{Link, SpanKind, TraceContextExt as _, TraceId, TracerProvider as _};
+use opentelemetry::trace::{
+    Link, SpanId, SpanKind, Status, TraceContextExt as _, TraceId, TracerProvider as _,
+};
 use opentelemetry::{global, KeyValue, Value};
 use opentelemetry_otlp::{WithExportConfig as _, WithHttpConfig as _};
 use opentelemetry_sdk::propagation::TraceContextPropagator;
 use opentelemetry_sdk::trace::{
-    Sampler, SamplingDecision, SamplingResult, SdkTracerProvider, ShouldSample,
+    BatchSpanProcessor, Sampler, SamplingDecision, SamplingResult, SdkTracerProvider, ShouldSample,
+    SpanData, SpanProcessor,
 };
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 
@@ -156,7 +159,9 @@ impl Otel {
         // A run with a `$TRACEPARENT` does what its parent does.
         // A run without one is always a trace.
         let provider = SdkTracerProvider::builder()
-            .with_batch_exporter(exporter)
+            .with_span_processor(KeepFailedRuns::new(
+                BatchSpanProcessor::builder(exporter).build(),
+            ))
             .with_sampler(Sampler::ParentBased(Box::new(RootSampler)))
             .with_resource(resource.build())
             .build();
@@ -271,4 +276,92 @@ pub(super) fn propagation_fields(span: &tracing::Span) -> HashMap<String, String
     let mut fields = HashMap::new();
     TraceContextPropagator::new().inject_context(&span.context(), &mut fields);
     fields
+}
+
+/// The span attribute that tells a collector to keep a span that its sampling would drop.
+pub(super) const SAMPLING_PRIORITY: &str = "sampling.priority";
+
+/// The most spans that [`KeepFailedRuns`] holds.
+const MAX_HELD_SPANS: usize = 4096;
+
+/// Holds the spans of a run until its root span ends, then sends them all to the next processor.
+///
+/// When the root span has an error status, each span gets the [`SAMPLING_PRIORITY`] attribute first.
+/// Thus the collector keeps all of a run that failed.
+/// The attribute cannot be added later: a span that was sent cannot change.
+///
+/// A process that the run started sends its own spans.
+/// Those spans do not get the attribute.
+#[derive(Debug)]
+pub(super) struct KeepFailedRuns<P> {
+    next: P,
+    /// The spans that ended before the root span.
+    /// `None` after the root span ended: then each span goes directly to `next`.
+    held: std::sync::Mutex<Option<Vec<SpanData>>>,
+}
+
+impl<P: SpanProcessor> KeepFailedRuns<P> {
+    pub(super) fn new(next: P) -> Self {
+        Self {
+            next,
+            held: std::sync::Mutex::new(Some(Vec::new())),
+        }
+    }
+
+    /// Send the held spans to the next processor, and hold no more spans.
+    fn release(&self, held: &mut Option<Vec<SpanData>>, keep: bool) {
+        for mut span in held.take().unwrap_or_default() {
+            if keep {
+                span.attributes.push(KeyValue::new(SAMPLING_PRIORITY, 1));
+            }
+            self.next.on_end(span);
+        }
+    }
+}
+
+impl<P: SpanProcessor> SpanProcessor for KeepFailedRuns<P> {
+    fn on_start(&self, span: &mut opentelemetry_sdk::trace::Span, cx: &opentelemetry::Context) {
+        self.next.on_start(span, cx);
+    }
+
+    fn on_end(&self, span: SpanData) {
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(spans) = held.as_mut() else {
+            drop(held);
+            self.next.on_end(span);
+            return;
+        };
+
+        // The root span of the run has no parent, or has the parent that `$TRACEPARENT` gave.
+        let is_root = span.parent_span_id == SpanId::INVALID || span.parent_span_is_remote;
+        let failed = matches!(span.status, Status::Error { .. });
+        spans.push(span);
+
+        if is_root {
+            self.release(&mut held, failed);
+        } else if spans.len() >= MAX_HELD_SPANS {
+            // The run is too large to hold. Its result is not known, thus the spans go as they are.
+            self.release(&mut held, false);
+        }
+    }
+
+    fn force_flush(&self) -> opentelemetry_sdk::error::OTelSdkResult {
+        self.next.force_flush()
+    }
+
+    fn shutdown_with_timeout(
+        &self,
+        timeout: std::time::Duration,
+    ) -> opentelemetry_sdk::error::OTelSdkResult {
+        // The root span did not end. The spans that are held go as they are.
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        self.release(&mut held, false);
+        drop(held);
+
+        self.next.shutdown_with_timeout(timeout)
+    }
+
+    fn set_resource(&mut self, resource: &opentelemetry_sdk::Resource) {
+        self.next.set_resource(resource);
+    }
 }

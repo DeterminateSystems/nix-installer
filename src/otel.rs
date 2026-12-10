@@ -12,6 +12,9 @@ One run of `nix-installer` is one trace.
 The parent of the run comes from `$TRACEPARENT` (and `$TRACESTATE`), so a program that runs `nix-installer` sees the run in its own trace.
 Each process that `nix-installer` starts gets a `$TRACEPARENT` too.
 
+The spans of a run are sent when the run ends.
+When the run failed, each span has `sampling.priority = 1`, so the collector keeps all of the run.
+
 The exported spans have the [`TARGET`] target.
 They do not show in the terminal output.
 An error is recorded as its type name, in `error.type`, and as its [`ErrorDiagnostic`](crate::error::ErrorDiagnostic) text.
