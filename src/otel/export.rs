@@ -83,23 +83,6 @@ fn exports_to_default_collector() -> bool {
     }
 }
 
-/// The `os.type` of this build, in the words of the semantic conventions.
-fn os_type() -> &'static str {
-    match std::env::consts::OS {
-        "macos" => "darwin",
-        other => other,
-    }
-}
-
-/// The `host.arch` of this build, in the words of the semantic conventions.
-fn host_arch() -> &'static str {
-    match std::env::consts::ARCH {
-        "x86_64" => "amd64",
-        "aarch64" => "arm64",
-        other => other,
-    }
-}
-
 impl Otel {
     /// Start the exporter, unless the environment turns it off.
     ///
@@ -147,11 +130,13 @@ impl Otel {
 
         global::set_text_map_propagator(TraceContextPropagator::new());
 
-        // The name and the ID of the host are not in the resource: the diagnostics are anonymous.
+        // The detectors give `os.type`, `host.arch`, `host.id` and `host.name`.
         let mut resource = opentelemetry_sdk::Resource::builder()
-            .with_attribute(KeyValue::new("service.version", env!("CARGO_PKG_VERSION")))
-            .with_attribute(KeyValue::new("os.type", os_type()))
-            .with_attribute(KeyValue::new("host.arch", host_arch()));
+            .with_detectors(&[
+                Box::new(opentelemetry_resource_detectors::OsResourceDetector),
+                Box::new(opentelemetry_resource_detectors::HostResourceDetector::default()),
+            ])
+            .with_attribute(KeyValue::new("service.version", env!("CARGO_PKG_VERSION")));
         if !env_is_set("OTEL_SERVICE_NAME") {
             resource = resource.with_service_name(env!("CARGO_PKG_NAME"));
         }

@@ -65,6 +65,7 @@ walkdir = "2.3.3"
 indexmap = { version = "2.0.2", features = ["serde"] }
 once_cell = "1.19.0"
 tempfile = "3.3.0"
+opentelemetry-resource-detectors = "0.13.1"
 
 [dev-dependencies]
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "testing"] }
