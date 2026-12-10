@@ -37,17 +37,11 @@ pub enum Action {
 pub struct Report {
     action: Action,
     status: Status,
-    /// Always empty: only a success is reported. The field stays so that the report keeps its shape.
-    failure_chain: Option<Vec<String>>,
 }
 
 impl Report {
     fn new(action: Action, status: Status) -> Self {
-        Report {
-            action,
-            status,
-            failure_chain: None,
-        }
+        Report { action, status }
     }
 
     fn into_properties(self) -> Option<Map> {
