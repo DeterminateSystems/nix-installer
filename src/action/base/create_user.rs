@@ -245,7 +245,7 @@ impl Action for CreateUser {
     }
 }
 
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 async fn execute_dscl_retry_on_specific_errors(dscl_args: &[&str]) -> Result<(), ActionErrorKind> {
     let mut retry_tokens: usize = 10;
     loop {

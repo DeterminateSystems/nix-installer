@@ -102,7 +102,7 @@ struct DiskUtilApfsInfoError {
     error_message: String,
 }
 
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 pub(crate) async fn service_is_disabled(
     domain: &str,
     service: &str,
@@ -124,7 +124,7 @@ pub(crate) async fn service_is_disabled(
 }
 
 /// Waits for the Nix Store mountpoint to exist, up to `retry_tokens * 100ms` amount of time.
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 pub(crate) async fn wait_for_nix_store_dir() -> Result<(), ActionErrorKind> {
     let mut retry_tokens: usize = 150;
     loop {
@@ -155,7 +155,7 @@ pub(crate) async fn wait_for_nix_store_dir() -> Result<(), ActionErrorKind> {
 /// of time.
 ///
 /// Returns `true` if this call loaded the service, and `false` if the service was already loaded.
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 pub(crate) async fn retry_bootstrap(
     domain: &str,
     service_name: &str,
@@ -211,7 +211,7 @@ pub(crate) async fn retry_bootstrap(
 
 /// Wait for `launchctl bootout {domain}/{service_name}` to succeed up to `retry_tokens * 500ms` amount
 /// of time.
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 pub(crate) async fn retry_bootout(domain: &str, service_name: &str) -> Result<(), ActionErrorKind> {
     let service_identifier = [domain, service_name].join("/");
 
@@ -270,7 +270,7 @@ pub(crate) async fn retry_bootout(domain: &str, service_name: &str) -> Result<()
 /// 2025-04-12 14:22:58.165233 (system/systems.determinate.nix-daemon - determinate-nixd.socket) <Error>: Failed to unlinkat() old socket path: path=/var/run/determinate-nixd.socket, error=Invalid argument (22)
 /// 2025-04-12 14:22:58.165279 (system/systems.determinate.nix-daemon - nix-daemon.socket) <Error>: Failed to unlinkat() old socket path: path=/var/run/nix-daemon.socket, error=Invalid argument (22)
 /// ```
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 pub(crate) async fn remove_socket_path(path: &Path) {
     if let Err(err) = fs::remove_file(path).await {
         if err.kind() != ErrorKind::NotFound {
@@ -285,7 +285,7 @@ pub(crate) async fn remove_socket_path(path: &Path) {
 /// If `kill` is `true`, launchd stops the instance that runs before it starts the service (`-k`).
 /// launchd does not start a service again in less than its throttle interval (10 seconds by default).
 /// Thus `kill` makes this function wait for that interval when the service started a moment ago.
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 pub(crate) async fn retry_kickstart(
     domain: &str,
     service_name: &str,

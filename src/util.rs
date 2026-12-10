@@ -8,7 +8,7 @@ pub(crate) enum OnMissing {
     Error,
 }
 
-#[tracing::instrument(skip(path), fields(path = %path.display()))]
+#[tracing::instrument(level = "debug", skip(path), fields(path = %path.display()))]
 pub(crate) async fn remove_file(path: &Path, on_missing: OnMissing) -> std::io::Result<()> {
     tracing::trace!("Removing file");
     let res = tokio::fs::remove_file(path).await;
@@ -22,7 +22,7 @@ pub(crate) async fn remove_file(path: &Path, on_missing: OnMissing) -> std::io::
     }
 }
 
-#[tracing::instrument(skip(path), fields(path = %path.display()))]
+#[tracing::instrument(level = "debug", skip(path), fields(path = %path.display()))]
 pub(crate) async fn remove_dir_all(path: &Path, on_missing: OnMissing) -> std::io::Result<()> {
     tracing::trace!("Removing directory and all contents");
     let res = tokio::fs::remove_dir_all(path).await;
