@@ -23,6 +23,16 @@ where
     }
 }
 
+/// The span of one operation of an action, named like `execute create_user`.
+fn action_span(action: &str, operation: &'static str) -> Span {
+    crate::otel::otel_span!(
+        "action",
+        otel.name = %format!("{operation} {action}"),
+        nix_installer.action.name = action,
+        nix_installer.action.operation = operation,
+    )
+}
+
 impl StatefulAction<Box<dyn Action>> {
     pub fn inner_typetag_name(&self) -> &'static str {
         self.action.typetag_name()
@@ -72,7 +82,10 @@ impl StatefulAction<Box<dyn Action>> {
             _ => {
                 self.state = ActionState::Progress;
                 tracing::debug!("Executing: {}", self.action.tracing_synopsis());
-                self.action.execute().await?;
+                let span = action_span(self.action.typetag_name(), "execute");
+                let result = self.action.execute().instrument(span.clone()).await;
+                crate::otel::record_result(&span, &result);
+                result?;
                 self.state = ActionState::Completed;
                 tracing::debug!("Completed: {}", self.action.tracing_synopsis());
                 Ok(())
@@ -99,7 +112,10 @@ impl StatefulAction<Box<dyn Action>> {
             _ => {
                 self.state = ActionState::Progress;
                 tracing::debug!("Reverting: {}", self.action.tracing_synopsis());
-                self.action.revert().await?;
+                let span = action_span(self.action.typetag_name(), "revert");
+                let result = self.action.revert().instrument(span.clone()).await;
+                crate::otel::record_result(&span, &result);
+                result?;
                 tracing::debug!("Reverted: {}", self.action.tracing_synopsis());
                 self.state = ActionState::Uncompleted;
                 Ok(())
@@ -179,7 +195,15 @@ where
                     "Executing: {}",
                     self.action.tracing_synopsis()
                 );
-                self.action.execute().instrument(span.clone()).await?;
+                let otel_span = action_span(A::action_tag().0, "execute");
+                let result = self
+                    .action
+                    .execute()
+                    .instrument(span.clone())
+                    .instrument(otel_span.clone())
+                    .await;
+                crate::otel::record_result(&otel_span, &result);
+                result?;
                 self.state = ActionState::Completed;
                 tracing::debug!(
                     parent: &span,
@@ -215,7 +239,15 @@ where
                     "Reverting: {}",
                     self.action.tracing_synopsis()
                 );
-                self.action.revert().instrument(span.clone()).await?;
+                let otel_span = action_span(A::action_tag().0, "revert");
+                let result = self
+                    .action
+                    .revert()
+                    .instrument(span.clone())
+                    .instrument(otel_span.clone())
+                    .await;
+                crate::otel::record_result(&otel_span, &result);
+                result?;
                 tracing::debug!(
                     parent: &span,
                     "Reverted: {}",

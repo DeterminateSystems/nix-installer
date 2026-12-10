@@ -339,6 +339,12 @@ impl ActionError {
     }
 }
 
+impl crate::error::ErrorDiagnostic for ActionError {
+    fn diagnostic(&self) -> String {
+        self.kind.diagnostic()
+    }
+}
+
 impl std::fmt::Display for ActionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_fmt(format_args!("Action `{}` errored", self.action_tag))
