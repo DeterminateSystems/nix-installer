@@ -1,7 +1,7 @@
 /*! OpenTelemetry trace export.
 
 The spans of this crate are [`tracing`] spans.
-With the `diagnostics` feature (default), [`Otel`] exports them as OpenTelemetry spans.
+[`Otel`] exports them as OpenTelemetry spans.
 
 Export is on by default, to the Determinate Systems collector, with gzip.
 The standard `OTEL_*` variables override each default.
@@ -24,14 +24,11 @@ use std::process::{ExitStatus, Output};
 
 use tracing::Instrument as _;
 
-#[cfg(feature = "diagnostics")]
 const ENV_TRACEPARENT: &str = "TRACEPARENT";
-#[cfg(feature = "diagnostics")]
 const ENV_TRACESTATE: &str = "TRACESTATE";
 
 /// The attribute that lets a span without a parent start a trace.
 /// Give it to a root span as a field: `detsys.trace_root = true`.
-#[cfg(feature = "diagnostics")]
 pub(crate) const ROOT_MARKER: &str = "detsys.trace_root";
 
 /// The value of `error.type` for an error that has no known type.
@@ -40,7 +37,6 @@ pub(crate) const ERROR_TYPE_OTHER: &str = "_OTHER";
 /// Set an attribute on the exported span of `span`.
 ///
 /// The span does not need to have a field with this name.
-#[cfg(feature = "diagnostics")]
 pub(crate) fn set_attribute(
     span: &tracing::Span,
     key: &'static str,
@@ -51,17 +47,11 @@ pub(crate) fn set_attribute(
     span.set_attribute(key, value);
 }
 
-#[cfg(not(feature = "diagnostics"))]
-pub(crate) fn set_attribute<V>(_span: &tracing::Span, _key: &'static str, _value: V) {}
-
 /// Set the status of `span` to an error of the type `error_type`.
 pub(crate) fn record_error(span: &tracing::Span, error_type: &str) {
-    #[cfg(feature = "diagnostics")]
-    {
-        use tracing_opentelemetry::OpenTelemetrySpanExt as _;
+    use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 
-        span.set_status(opentelemetry::trace::Status::error(""));
-    }
+    span.set_status(opentelemetry::trace::Status::error(""));
     set_attribute(span, "error.type", error_type.to_string());
 }
 
@@ -132,7 +122,6 @@ pub fn record_command_result(span: &tracing::Span, result: &eyre::Result<std::pr
 /// Make `$TRACEPARENT` (and `$TRACESTATE`) the parent of `span`.
 ///
 /// Nothing changes when the variable is absent or is not valid.
-#[cfg(feature = "diagnostics")]
 fn set_parent_from_env(span: &tracing::Span) {
     use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 
@@ -145,13 +134,9 @@ fn set_parent_from_env(span: &tracing::Span) {
     }
 }
 
-#[cfg(not(feature = "diagnostics"))]
-fn set_parent_from_env(_span: &tracing::Span) {}
-
 /// The `$TRACEPARENT` and `$TRACESTATE` values that make `span` the parent of a process.
 ///
 /// The list is empty when `span` is not in a trace.
-#[cfg(feature = "diagnostics")]
 pub(crate) fn propagation_env(span: &tracing::Span) -> Vec<(&'static str, String)> {
     let fields = export::propagation_fields(span);
 
@@ -163,11 +148,6 @@ pub(crate) fn propagation_env(span: &tracing::Span) -> Vec<(&'static str, String
     .filter_map(|(env, field)| Some((env, fields.get(field)?.clone())))
     .filter(|(_, value)| !value.is_empty())
     .collect()
-}
-
-#[cfg(not(feature = "diagnostics"))]
-pub(crate) fn propagation_env(_span: &tracing::Span) -> Vec<(&'static str, String)> {
-    Vec::new()
 }
 
 /// The name of the program of a command, without its directory, like `launchctl`.
@@ -336,11 +316,9 @@ pub(crate) fn url_without_credentials(url: &url::Url) -> String {
     url.to_string()
 }
 
-#[cfg(feature = "diagnostics")]
 pub use export::Otel;
 
-#[cfg(feature = "diagnostics")]
 mod export;
 
-#[cfg(all(test, feature = "diagnostics"))]
+#[cfg(test)]
 mod tests;

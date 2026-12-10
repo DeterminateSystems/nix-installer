@@ -29,12 +29,13 @@ async fn main() -> eyre::Result<ExitCode> {
     }
 
     #[cfg(feature = "diagnostics")]
-    let otel = nix_installer::otel::Otel::init(cli.diagnostic_endpoint.as_deref());
-    #[cfg(feature = "diagnostics")]
+    let diagnostic_endpoint = cli.diagnostic_endpoint.as_deref();
+    #[cfg(not(feature = "diagnostics"))]
+    let diagnostic_endpoint = None;
+
+    let otel = nix_installer::otel::Otel::init(diagnostic_endpoint);
     cli.instrumentation
         .setup_with(otel.as_ref().map(|otel| otel.layer()))?;
-    #[cfg(not(feature = "diagnostics"))]
-    cli.instrumentation.setup()?;
 
     // One run is one trace, or one part of the trace of the caller, via `$TRACEPARENT`.
     let command_span = nix_installer::otel::command_span(cli.subcommand.name());
@@ -64,7 +65,6 @@ async fn main() -> eyre::Result<ExitCode> {
     .instrument(command_span)
     .await;
 
-    #[cfg(feature = "diagnostics")]
     if let Some(otel) = otel {
         otel.shutdown();
     }

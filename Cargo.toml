@@ -10,15 +10,10 @@ documentation = "https://docs.rs/nix-installer/latest/nix_installer"
 
 [features]
 default = ["cli", "diagnostics"]
-cli = ["eyre", "color-eyre", "clap", "tracing-subscriber", "tracing-error"]
+cli = ["eyre", "color-eyre", "clap", "tracing-error"]
 diagnostics = [
     "detsys-ids-client",
     "is_ci",
-    "opentelemetry",
-    "opentelemetry_sdk",
-    "opentelemetry-otlp",
-    "tracing-opentelemetry",
-    "tracing-subscriber",
 ]
 
 [[bin]]
@@ -45,7 +40,7 @@ thiserror = { version = "1.0.61", default-features = false }
 tokio = { version = "1.21.0", default-features = false, features = ["time", "io-std", "process", "fs", "signal", "tracing", "rt-multi-thread", "macros", "io-util", "parking_lot" ] }
 tracing = { version = "0.1.36", default-features = false, features = [ "std", "attributes" ] }
 tracing-error = { version = "0.2.0", default-features = false, optional = true, features = ["traced-error"] }
-tracing-subscriber = { version = "0.3.15", default-features = false, features = [ "std", "registry", "fmt", "json", "ansi", "env-filter" ], optional = true }
+tracing-subscriber = { version = "0.3.15", default-features = false, features = [ "std", "registry", "fmt", "json", "ansi", "env-filter" ] }
 url = { version = "2.3.1", default-features = false, features = ["serde"] }
 xz2 = { version = "0.1.7", default-features = false, features = ["static", "tokio"] }
 plist = { version = "=1.7.2", default-features = false, features = [ "serde" ]}
@@ -58,10 +53,10 @@ term = { version = "1.0.0", default-features = false }
 uuid = { version = "1.2.2", features = ["serde"] }
 os-release = { version = "0.1.0", default-features = false }
 is_ci = { version = "1.1.1", default-features = false, optional = true }
-opentelemetry = { version = "0.33", default-features = false, features = ["trace"], optional = true }
-opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"], optional = true }
-opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client", "reqwest-rustls", "gzip-http"], optional = true }
-tracing-opentelemetry = { version = "0.34", default-features = false, optional = true }
+opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client", "reqwest-rustls", "gzip-http"] }
+tracing-opentelemetry = { version = "0.34", default-features = false }
 strum = { version = "0.26.1", features = ["derive"] }
 nix-config-parser = { version = "0.2", features = ["serde"] }
 which = "6.0.0"
