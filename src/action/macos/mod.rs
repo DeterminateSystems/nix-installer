@@ -208,7 +208,7 @@ pub(crate) async fn retry_bootstrap(
     Ok(true)
 }
 
-/// Wait for `launchctl bootout{domain}/{service_name}` to succeed up to `retry_tokens * 500ms` amount
+/// Wait for `launchctl bootout {domain}/{service_name}` to succeed up to `retry_tokens * 500ms` amount
 /// of time.
 #[tracing::instrument]
 pub(crate) async fn retry_bootout(domain: &str, service_name: &str) -> Result<(), ActionErrorKind> {
