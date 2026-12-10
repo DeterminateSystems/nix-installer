@@ -32,6 +32,10 @@ const ENV_TRACEPARENT: &str = "TRACEPARENT";
 #[cfg(feature = "diagnostics")]
 const ENV_TRACESTATE: &str = "TRACESTATE";
 
+/// The attribute that lets a span without a parent start a trace.
+/// Give it to a root span as a field: `detsys.trace_root = true`.
+pub(crate) const ROOT_MARKER: &str = "detsys.trace_root";
+
 /// The value of `error.type` for an error that has no known type.
 pub(crate) const ERROR_TYPE_OTHER: &str = "_OTHER";
 
@@ -104,6 +108,7 @@ pub fn command_span(subcommand: &str) -> tracing::Span {
         target: TARGET,
         parent: None,
         "command",
+        detsys.trace_root = true,
         otel.name = %format!("{} {subcommand}", env!("CARGO_PKG_NAME")),
         otel.status_code = tracing::field::Empty,
         error.type = tracing::field::Empty,
@@ -354,11 +359,15 @@ mod export {
     use std::collections::HashMap;
 
     use opentelemetry::propagation::TextMapPropagator as _;
-    use opentelemetry::trace::{TraceContextExt as _, TracerProvider as _};
-    use opentelemetry::{global, KeyValue};
+    use opentelemetry::trace::{
+        Link, SpanKind, TraceContextExt as _, TraceId, TracerProvider as _,
+    };
+    use opentelemetry::{global, KeyValue, Value};
     use opentelemetry_otlp::{WithExportConfig as _, WithHttpConfig as _};
     use opentelemetry_sdk::propagation::TraceContextPropagator;
-    use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider};
+    use opentelemetry_sdk::trace::{
+        Sampler, SamplingDecision, SamplingResult, SdkTracerProvider, ShouldSample,
+    };
     use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 
     const ENV_FILTER: &str = "NIX_INSTALLER_OTEL_LOG";
@@ -378,9 +387,9 @@ mod export {
     /// The default of `$NIX_INSTALLER_OTEL_LOG`.
     ///
     /// It is `info` for this crate: a debug message can have a path or a URL in it, and those stay on the machine.
-    /// It is `debug` for detsys-ids-client, so the check-in that a run waits on is visible.
+    /// It is `info` for detsys-ids-client too: that shows the check-in that a run waits on, and its debug spans have the path of the home directory in them.
     const DEFAULT_FILTER: &str =
-        "otel::nix_installer=info,nix_installer=info,detsys_ids_client=debug";
+        "otel::nix_installer=info,nix_installer=info,detsys_ids_client=info";
 
     /// The longest time that a run waits at exit for its spans to be sent.
     const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
@@ -431,6 +440,23 @@ mod export {
         }
     }
 
+    /// The `os.type` of this build, in the words of the semantic conventions.
+    fn os_type() -> &'static str {
+        match std::env::consts::OS {
+            "macos" => "darwin",
+            other => other,
+        }
+    }
+
+    /// The `host.arch` of this build, in the words of the semantic conventions.
+    fn host_arch() -> &'static str {
+        match std::env::consts::ARCH {
+            "x86_64" => "amd64",
+            "aarch64" => "arm64",
+            other => other,
+        }
+    }
+
     impl Otel {
         /// Start the exporter, unless the environment turns it off.
         ///
@@ -478,13 +504,11 @@ mod export {
 
             global::set_text_map_propagator(TraceContextPropagator::new());
 
-            // The detectors give `os.type`, `host.arch`, `host.id` and `host.name`.
+            // The name and the ID of the host are not in the resource: the diagnostics are anonymous.
             let mut resource = opentelemetry_sdk::Resource::builder()
-                .with_detectors(&[
-                    Box::new(opentelemetry_resource_detectors::OsResourceDetector),
-                    Box::new(opentelemetry_resource_detectors::HostResourceDetector::default()),
-                ])
-                .with_attribute(KeyValue::new("service.version", env!("CARGO_PKG_VERSION")));
+                .with_attribute(KeyValue::new("service.version", env!("CARGO_PKG_VERSION")))
+                .with_attribute(KeyValue::new("os.type", os_type()))
+                .with_attribute(KeyValue::new("host.arch", host_arch()));
             if !env_is_set("OTEL_SERVICE_NAME") {
                 resource = resource.with_service_name(env!("CARGO_PKG_NAME"));
             }
@@ -493,7 +517,7 @@ mod export {
             // A run without one is always a trace.
             let provider = SdkTracerProvider::builder()
                 .with_batch_exporter(exporter)
-                .with_sampler(Sampler::ParentBased(Box::new(Sampler::AlwaysOn)))
+                .with_sampler(Sampler::ParentBased(Box::new(RootSampler)))
                 .with_resource(resource.build())
                 .build();
 
@@ -547,6 +571,45 @@ mod export {
         }
     }
 
+    /// Decides for a span without a parent: samples only a span that has the [`ROOT_MARKER`](super::ROOT_MARKER) attribute.
+    ///
+    /// The workers of detsys-ids-client make spans that have no parent.
+    /// Without this, each of those spans would be a trace of its own.
+    #[derive(Clone, Debug)]
+    pub(super) struct RootSampler;
+
+    impl ShouldSample for RootSampler {
+        fn should_sample(
+            &self,
+            parent_context: Option<&opentelemetry::Context>,
+            trace_id: TraceId,
+            name: &str,
+            span_kind: &SpanKind,
+            attributes: &[KeyValue],
+            links: &[Link],
+        ) -> SamplingResult {
+            let marked = attributes
+                .iter()
+                .any(|kv| kv.key.as_str() == super::ROOT_MARKER && kv.value == Value::Bool(true));
+            if !marked {
+                return SamplingResult {
+                    decision: SamplingDecision::Drop,
+                    attributes: Vec::new(),
+                    trace_state: Default::default(),
+                };
+            }
+
+            Sampler::AlwaysOn.should_sample(
+                parent_context,
+                trace_id,
+                name,
+                span_kind,
+                attributes,
+                links,
+            )
+        }
+    }
+
     /// The context that a `traceparent` and a `tracestate` value give, if the `traceparent` is valid.
     pub(super) fn remote_context(
         traceparent: Option<&str>,
@@ -574,8 +637,10 @@ mod export {
 
 #[cfg(all(test, feature = "diagnostics"))]
 mod tests {
-    use super::export::{export_enabled_in, remote_context};
-    use opentelemetry::trace::TraceContextExt as _;
+    use super::export::{export_enabled_in, propagation_fields, remote_context, RootSampler};
+    use opentelemetry::trace::{Status, TraceContextExt as _, TracerProvider as _};
+    use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider, SpanData};
+    use tracing_subscriber::layer::SubscriberExt as _;
 
     const TRACEPARENT: &str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
@@ -638,5 +703,86 @@ mod tests {
     fn no_traceparent_gives_no_context() {
         assert!(remote_context(None, Some("vendor=value")).is_none());
         assert!(remote_context(Some("not-a-traceparent"), None).is_none());
+    }
+
+    /// Run `f` with a subscriber that exports spans the same way as a run does, and give the spans that were exported.
+    fn exported_spans(f: impl FnOnce()) -> Vec<SpanData> {
+        let exporter = InMemorySpanExporter::default();
+        let provider = SdkTracerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .with_sampler(Sampler::ParentBased(Box::new(RootSampler)))
+            .build();
+        let subscriber = tracing_subscriber::registry()
+            .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("test")));
+
+        tracing::subscriber::with_default(subscriber, f);
+
+        exporter.get_finished_spans().unwrap()
+    }
+
+    fn attribute(span: &SpanData, key: &str) -> Option<String> {
+        span.attributes
+            .iter()
+            .find(|kv| kv.key.as_str() == key)
+            .map(|kv| kv.value.to_string())
+    }
+
+    #[test]
+    fn a_run_is_one_trace_with_its_errors() {
+        let spans = exported_spans(|| {
+            let root = super::command_span("install");
+            root.in_scope(|| {
+                let child = super::otel_span!("action", otel.name = "execute create_user");
+                super::record_error(&child, "Command");
+            });
+        });
+
+        assert_eq!(spans.len(), 2);
+        let child = spans.iter().find(|span| span.name == "execute create_user");
+        let child = child.expect("the action span is exported under its `otel.name`");
+        let root = spans
+            .iter()
+            .find(|span| span.name == "nix-installer install");
+        let root = root.expect("the root span is exported under its `otel.name`");
+
+        assert_eq!(child.parent_span_id, root.span_context.span_id());
+        assert!(matches!(child.status, Status::Error { .. }));
+        assert_eq!(attribute(child, "error.type").as_deref(), Some("Command"));
+        assert_eq!(root.status, Status::Unset);
+        assert_eq!(
+            attribute(root, "nix_installer.command").as_deref(),
+            Some("install")
+        );
+    }
+
+    #[test]
+    fn a_span_with_no_parent_and_no_marker_is_not_a_trace() {
+        let spans = exported_spans(|| {
+            let orphan = tracing::info_span!("worker");
+            orphan.in_scope(|| {
+                let _child = tracing::info_span!("work").entered();
+            });
+        });
+
+        assert!(spans.is_empty());
+    }
+
+    #[test]
+    fn a_process_gets_the_context_of_its_span() {
+        exported_spans(|| {
+            let root = super::command_span("install");
+            let fields = propagation_fields(&root);
+            let traceparent = fields
+                .get("traceparent")
+                .expect("a sampled span has a traceparent");
+            let cx = remote_context(Some(traceparent), None).unwrap();
+
+            assert!(cx.span().span_context().is_sampled());
+
+            // A span that is not in an exported trace tells its process not to sample.
+            let fields = propagation_fields(&tracing::info_span!("worker"));
+            let cx = remote_context(fields.get("traceparent").map(String::as_str), None).unwrap();
+            assert!(!cx.span().span_context().is_sampled());
+        });
     }
 }
