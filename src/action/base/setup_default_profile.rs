@@ -10,6 +10,7 @@ use tokio::{io::AsyncWriteExt, process::Command};
 use tracing::{span, Span};
 
 use crate::action::{Action, ActionDescription};
+use crate::otel::TracedCommand as _;
 
 pub(crate) const DEFAULT_PROFILE_PATH: &str = "/nix/var/nix/profiles/default";
 
@@ -85,11 +86,11 @@ impl Action for SetupDefaultProfile {
             reginfo_path.display()
         );
         let mut handle = load_db_command
-            .spawn()
+            .traced_spawn()
             .map_err(|e| ActionErrorKind::command(&load_db_command, e))
             .map_err(Self::error)?;
 
-        let mut stdin = handle.stdin.take().unwrap();
+        let mut stdin = handle.child.stdin.take().unwrap();
         stdin
             .write_all(&reginfo)
             .await

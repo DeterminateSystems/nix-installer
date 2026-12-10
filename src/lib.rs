@@ -112,17 +112,7 @@ async fn execute_command(command: &mut Command) -> Result<Output, ActionErrorKin
 
     let output = command.output().await;
     crate::otel::record_exit(&span, output.as_ref().map(|output| &output.status));
-    let output = output.map_err(|e| {
-        crate::otel::record_error(&span, &format!("{:?}", e.kind()));
-        ActionErrorKind::command(command, e)
-    })?;
-    if !output.status.success() {
-        // The type of the error is the exit code, or `signal` when a signal stopped the process.
-        match output.status.code() {
-            Some(code) => crate::otel::record_error(&span, &code.to_string()),
-            None => crate::otel::record_error(&span, "signal"),
-        }
-    }
+    let output = output.map_err(|e| ActionErrorKind::command(command, e))?;
     match output.status.success() {
         true => {
             tracing::trace!(

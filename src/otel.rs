@@ -20,9 +20,15 @@ Log messages are not exported: a message can have a secret in it.
 For the same reason, an error is recorded as its type name and its [`ErrorDiagnostic`](crate::error::ErrorDiagnostic) text, and not as its message.
 */
 
+mod export;
+#[cfg(test)]
+mod tests;
+
 use std::process::{ExitStatus, Output};
 
 use tracing::Instrument as _;
+
+pub use export::Otel;
 
 const ENV_TRACEPARENT: &str = "TRACEPARENT";
 const ENV_TRACESTATE: &str = "TRACESTATE";
@@ -138,16 +144,45 @@ fn set_parent_from_env(span: &tracing::Span) {
 ///
 /// The list is empty when `span` is not in a trace.
 pub(crate) fn propagation_env(span: &tracing::Span) -> Vec<(&'static str, String)> {
+    propagation(span, [ENV_TRACEPARENT, ENV_TRACESTATE])
+}
+
+/// The `traceparent` and `tracestate` headers that make `span` the parent of an HTTP request.
+///
+/// The list is empty when `span` is not in a trace.
+fn propagation_headers(span: &tracing::Span) -> Vec<(&'static str, String)> {
+    propagation(span, ["traceparent", "tracestate"])
+}
+
+/// The trace context of `span`, with the given names for `traceparent` and `tracestate`.
+fn propagation(span: &tracing::Span, names: [&'static str; 2]) -> Vec<(&'static str, String)> {
     let fields = export::propagation_fields(span);
 
-    [
-        (ENV_TRACEPARENT, "traceparent"),
-        (ENV_TRACESTATE, "tracestate"),
-    ]
-    .into_iter()
-    .filter_map(|(env, field)| Some((env, fields.get(field)?.clone())))
-    .filter(|(_, value)| !value.is_empty())
-    .collect()
+    names
+        .into_iter()
+        .zip(["traceparent", "tracestate"])
+        .filter_map(|(name, field)| Some((name, fields.get(field)?.clone())))
+        .filter(|(_, value)| !value.is_empty())
+        .collect()
+}
+
+/// Tells if a URL is for a server of Determinate Systems.
+///
+/// Only those servers get the trace context of a request.
+fn is_detsys_url(url: &url::Url) -> bool {
+    const DOMAINS: [&str; 2] = ["determinate.systems", "flakehub.com"];
+
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+
+    url.scheme() == "https"
+        && DOMAINS.iter().any(|domain| {
+            host == *domain
+                || host
+                    .strip_suffix(domain)
+                    .is_some_and(|prefix| prefix.ends_with('.'))
+        })
 }
 
 /// The name of the program of a command, without its directory, like `launchctl`.
@@ -174,18 +209,22 @@ fn process_span(program: &std::ffi::OsStr) -> tracing::Span {
 
 /// Record how the process ended.
 ///
-/// An exit code other than zero is not an error here: many commands are a test of the system.
-/// The caller sets the status when the exit code is a failure.
+/// The span has an error status when the process does not start, or does not exit with zero.
+/// The type of the error is the exit code, or `signal` when a signal stopped the process.
 pub(crate) fn record_exit(span: &tracing::Span, status: Result<&ExitStatus, &std::io::Error>) {
     match status {
         Ok(status) => {
             if let Some(code) = status.code() {
                 set_attribute(span, "process.exit.code", i64::from(code));
             }
+            if !status.success() {
+                match status.code() {
+                    Some(code) => record_error(span, &code.to_string()),
+                    None => record_error(span, "signal"),
+                }
+            }
         },
-        Err(err) => {
-            set_attribute(span, "error.type", format!("{:?}", err.kind()));
-        },
+        Err(err) => record_error(span, &format!("{:?}", err.kind())),
     }
 }
 
@@ -195,6 +234,8 @@ pub(crate) trait TracedCommand {
     async fn traced_output(&mut self) -> std::io::Result<Output>;
     /// The same as `status()`, in a span.
     async fn traced_status(&mut self) -> std::io::Result<ExitStatus>;
+    /// The same as `spawn()`, in a span that ends when the process ends.
+    fn traced_spawn(&mut self) -> std::io::Result<TracedChild>;
 }
 
 impl TracedCommand for tokio::process::Command {
@@ -214,6 +255,39 @@ impl TracedCommand for tokio::process::Command {
         let status = self.status().instrument(span.clone()).await;
         record_exit(&span, status.as_ref());
         status
+    }
+
+    fn traced_spawn(&mut self) -> std::io::Result<TracedChild> {
+        let span = process_span(self.as_std().get_program());
+        self.envs(propagation_env(&span));
+
+        match span.in_scope(|| self.spawn()) {
+            Ok(child) => Ok(TracedChild { child, span }),
+            Err(err) => {
+                record_exit(&span, Err(&err));
+                Err(err)
+            },
+        }
+    }
+}
+
+/// A process that runs in a span.
+///
+/// The span ends when the process ends, or when this value is dropped.
+pub(crate) struct TracedChild {
+    /// The process.
+    pub(crate) child: tokio::process::Child,
+    span: tracing::Span,
+}
+
+impl TracedChild {
+    /// The same as `wait_with_output()`, and it records how the process ended.
+    pub(crate) async fn wait_with_output(self) -> std::io::Result<Output> {
+        let Self { child, span } = self;
+
+        let output = child.wait_with_output().instrument(span.clone()).await;
+        record_exit(&span, output.as_ref().map(|output| &output.status));
+        output
     }
 }
 
@@ -239,15 +313,23 @@ pub(crate) trait TracedRequest {
     /// The same as `send()`, in a span.
     ///
     /// The span ends when the headers of the response arrive.
-    /// The request does not carry the trace context: the server can be a third party.
+    /// The request carries the trace context only when the server is one of Determinate Systems.
     async fn traced_send(self) -> Result<reqwest::Response, reqwest::Error>;
 }
 
 impl TracedRequest for reqwest::RequestBuilder {
     async fn traced_send(self) -> Result<reqwest::Response, reqwest::Error> {
         let (client, request) = self.build_split();
-        let request = request?;
+        let mut request = request?;
         let span = http_client_span(request.method().as_str(), request.url());
+
+        if is_detsys_url(request.url()) {
+            for (name, value) in propagation_headers(&span) {
+                if let Ok(value) = reqwest::header::HeaderValue::from_str(&value) {
+                    request.headers_mut().insert(name, value);
+                }
+            }
+        }
 
         let response = client.execute(request).instrument(span.clone()).await;
         record_http_response(&span, &response);
@@ -315,10 +397,3 @@ pub(crate) fn url_without_credentials(url: &url::Url) -> String {
     let _ = url.set_password(None);
     url.to_string()
 }
-
-pub use export::Otel;
-
-mod export;
-
-#[cfg(test)]
-mod tests;

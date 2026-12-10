@@ -186,3 +186,71 @@ fn a_run_that_succeeded_is_sampled_as_usual() {
         assert_eq!(attribute(span, SAMPLING_PRIORITY), None);
     }
 }
+
+#[test]
+fn only_determinate_systems_servers_get_the_trace_context() {
+    let is_detsys = |url: &str| super::is_detsys_url(&url::Url::parse(url).unwrap());
+
+    assert!(is_detsys("https://install.determinate.systems/nix"));
+    assert!(is_detsys("https://determinate.systems/"));
+    assert!(is_detsys("https://api.flakehub.com/f/x"));
+
+    assert!(!is_detsys("http://install.determinate.systems/nix"));
+    assert!(!is_detsys("https://releases.nixos.org/nix"));
+    assert!(!is_detsys("https://notdeterminate.systems/"));
+    assert!(!is_detsys("https://flakehub.com.example.org/"));
+    assert!(!is_detsys("file:///tmp/nix.tar.xz"));
+}
+
+#[test]
+fn a_process_that_fails_is_an_error() {
+    use super::TracedStdCommand as _;
+
+    let spans = exported_spans(|| {
+        let root = super::command_span("install");
+        root.in_scope(|| {
+            let _ = std::process::Command::new("false").traced_output();
+            let _ = std::process::Command::new("true").traced_output();
+        });
+    });
+
+    let failed = spans.iter().find(|span| span.name == "false").unwrap();
+    assert!(matches!(failed.status, Status::Error { .. }));
+    assert_eq!(attribute(failed, "error.type").as_deref(), Some("1"));
+    assert_eq!(attribute(failed, "process.exit.code").as_deref(), Some("1"));
+
+    let passed = spans.iter().find(|span| span.name == "true").unwrap();
+    assert_eq!(passed.status, Status::Unset);
+}
+
+#[tokio::test]
+async fn a_spawned_process_has_a_span() {
+    use super::TracedCommand as _;
+
+    let spans = {
+        let exporter = InMemorySpanExporter::default();
+        let provider = SdkTracerProvider::builder()
+            .with_span_processor(KeepFailedRuns::new(SimpleSpanProcessor::new(
+                exporter.clone(),
+            )))
+            .with_sampler(Sampler::ParentBased(Box::new(RootSampler)))
+            .build();
+        let subscriber = tracing_subscriber::registry()
+            .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("test")));
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let root = super::command_span("install");
+        let child = root
+            .in_scope(|| tokio::process::Command::new("false").traced_spawn())
+            .unwrap();
+        let output = child.wait_with_output().await.unwrap();
+        assert!(!output.status.success());
+        drop(root);
+
+        exporter.get_finished_spans().unwrap()
+    };
+
+    let span = spans.iter().find(|span| span.name == "false").unwrap();
+    assert!(matches!(span.status, Status::Error { .. }));
+    assert_eq!(attribute(span, "process.exit.code").as_deref(), Some("1"));
+}

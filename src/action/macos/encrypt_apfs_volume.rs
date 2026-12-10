@@ -253,10 +253,11 @@ impl Action for EncryptApfsVolume {
             command.stderr(Stdio::piped());
             tracing::trace!(command = ?command.as_std(), "Executing");
             let mut child = command
-                .spawn()
+                .traced_spawn()
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
             let mut stdin = child
+                .child
                 .stdin
                 .take()
                 .expect("child should have had a stdin handle");
