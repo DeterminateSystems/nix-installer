@@ -9,19 +9,6 @@ pub enum Client {
 }
 
 impl Feedback for Client {
-    async fn get_feature_ptr_payload<
-        T: serde::ser::Serialize + serde::de::DeserializeOwned + Send + std::fmt::Debug,
-    >(
-        &self,
-        name: impl Into<String> + core::marker::Send + std::fmt::Debug,
-    ) -> Option<T> {
-        match self {
-            Self::DevNull(d) => d.get_feature_ptr_payload(name).await,
-            #[cfg(feature = "diagnostics")]
-            Self::DiagnosticsData(d) => d.get_feature_ptr_payload(name).await,
-        }
-    }
-
     async fn set_planner(
         &mut self,
         planner: &crate::planner::BuiltinPlanner,

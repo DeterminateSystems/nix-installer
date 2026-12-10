@@ -8,13 +8,6 @@ pub fn dev_null() -> (Client, Worker) {
 #[derive(Clone)]
 pub struct DevNull;
 impl Feedback for DevNull {
-    async fn get_feature_ptr_payload<T: serde::de::DeserializeOwned + Send>(
-        &self,
-        _name: impl Into<String> + core::marker::Send,
-    ) -> Option<T> {
-        None
-    }
-
     async fn set_planner(
         &mut self,
         _planner: &crate::planner::BuiltinPlanner,

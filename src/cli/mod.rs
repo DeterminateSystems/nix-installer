@@ -88,18 +88,16 @@ impl CommandExecute for NixInstallerCli {
     where
         T: crate::feedback::Feedback,
     {
-        let feedback_clone = feedback.clone();
-
         let is_install_subcommand = matches!(self.subcommand, NixInstallerSubcommand::Install(_));
 
         let ret = match self.subcommand {
-            NixInstallerSubcommand::Plan(plan) => plan.execute(feedback_clone).await,
-            NixInstallerSubcommand::SelfTest(self_test) => self_test.execute(feedback_clone).await,
-            NixInstallerSubcommand::Install(install) => install.execute(feedback_clone).await,
-            NixInstallerSubcommand::Repair(repair) => repair.execute(feedback_clone).await,
-            NixInstallerSubcommand::Uninstall(revert) => revert.execute(feedback_clone).await,
+            NixInstallerSubcommand::Plan(plan) => plan.execute(feedback).await,
+            NixInstallerSubcommand::SelfTest(self_test) => self_test.execute(feedback).await,
+            NixInstallerSubcommand::Install(install) => install.execute(feedback).await,
+            NixInstallerSubcommand::Repair(repair) => repair.execute(feedback).await,
+            NixInstallerSubcommand::Uninstall(revert) => revert.execute(feedback).await,
             NixInstallerSubcommand::SplitReceipt(split_receipt) => {
-                split_receipt.execute(feedback_clone).await
+                split_receipt.execute(feedback).await
             },
         };
 
