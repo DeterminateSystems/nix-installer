@@ -90,7 +90,7 @@ jobs:
             ${{ !matrix.determinate }}
           fi
       - name: Initial uninstall (without a `nix run` first)
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
@@ -145,7 +145,7 @@ jobs:
         if: success() || failure()
         shell: fish --login {0}
       - name: Repeated uninstall
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
@@ -219,7 +219,7 @@ jobs:
             exit 1
           fi
       - name: Initial uninstall (without a `nix run` first)
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
@@ -268,7 +268,7 @@ jobs:
         if: success() || failure()
         shell: fish --login {0}
       - name: Repeated uninstall
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
@@ -330,7 +330,7 @@ jobs:
             ${{ !matrix.determinate }}
           fi
       - name: Initial uninstall (without a `nix run` first)
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
@@ -385,7 +385,7 @@ jobs:
         if: success() || failure()
         shell: fish --login {0}
       - name: Repeated uninstall
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
@@ -447,7 +447,7 @@ jobs:
             ${{ !matrix.determinate }}
           fi
       - name: Initial uninstall (without a `nix run` first)
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
@@ -490,7 +490,7 @@ jobs:
         if: success() || failure()
         shell: fish --login {0}
       - name: Repeated uninstall
-        run: sudo -E /nix/nix-installer uninstall
+        run: sudo --preserve-env=NIX_INSTALLER_NO_CONFIRM,NIX_INSTALLER_LOGGER,NIX_INSTALLER_LOG_DIRECTIVES,RUST_BACKTRACE /nix/nix-installer uninstall
         env:
           NIX_INSTALLER_NO_CONFIRM: true
           NIX_INSTALLER_LOGGER: pretty
