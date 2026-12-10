@@ -180,10 +180,9 @@ impl CommandExecute for Uninstall {
                     PromptChoice::Yes => break,
                     PromptChoice::Explain => currently_explaining = true,
                     PromptChoice::No => {
-                        interaction::clean_exit_with_message(
+                        return interaction::clean_exit_with_message(
                             "Okay, not continuing with the uninstallation. Bye!",
-                        )
-                        .await
+                        );
                     },
                 }
             }

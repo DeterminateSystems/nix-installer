@@ -27,7 +27,9 @@ use tracing::Instrument as _;
 /// The name does not start with the name of the crate, so the filter of the terminal output does not match it.
 pub const TARGET: &str = "otel::nix_installer";
 
+#[cfg(feature = "diagnostics")]
 const ENV_TRACEPARENT: &str = "TRACEPARENT";
+#[cfg(feature = "diagnostics")]
 const ENV_TRACESTATE: &str = "TRACESTATE";
 
 /// The value of `error.type` for an error that has no known type.
@@ -73,6 +75,16 @@ pub(crate) fn record_result<T, E: crate::error::ErrorDiagnostic>(
     if let Err(err) = result {
         record_diagnostic(span, err);
     }
+}
+
+/// Run `future` in `span`, and set the status of `span` to an error if the result is an error.
+pub(crate) async fn in_span<T, E: crate::error::ErrorDiagnostic>(
+    span: tracing::Span,
+    future: impl std::future::Future<Output = Result<T, E>>,
+) -> Result<T, E> {
+    let result = future.instrument(span.clone()).await;
+    record_result(&span, &result);
+    result
 }
 
 /// Set the status of `span` to the error `err`.

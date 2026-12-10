@@ -173,10 +173,9 @@ impl CommandExecute for Repair {
                 {
                     PromptChoice::Yes => break,
                     PromptChoice::No => {
-                        crate::cli::interaction::clean_exit_with_message(
+                        return crate::cli::interaction::clean_exit_with_message(
                             "Okay, not continuing with the repair. Bye!",
-                        )
-                        .await
+                        );
                     },
                     PromptChoice::Explain => (),
                 }
@@ -476,7 +475,7 @@ where
     Ok(gid)
 }
 
-#[tracing::instrument]
+#[tracing::instrument(level = "debug")]
 async fn get_existing_receipt() -> Option<InstallPlan> {
     match std::path::Path::new(RECEIPT_LOCATION).exists() {
         true => {
@@ -502,7 +501,7 @@ async fn get_existing_receipt() -> Option<InstallPlan> {
     }
 }
 
-#[tracing::instrument(skip_all)]
+#[tracing::instrument(level = "debug", skip_all)]
 fn find_users_and_groups(
     existing_receipt: Option<InstallPlan>,
 ) -> color_eyre::Result<Option<(InstallPlan, usize, CreateUsersAndGroups)>> {

@@ -3,6 +3,7 @@ use std::io::{stdin, stdout, BufRead, Write};
 
 use eyre::{eyre, WrapErr};
 use owo_colors::OwoColorize;
+use std::process::ExitCode;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum PromptChoice {
@@ -68,7 +69,8 @@ pub(crate) async fn prompt(
     term.write_all(with_confirm.as_bytes())?;
     term.flush()?;
 
-    let input = read_line()?;
+    // The time that the user takes to answer is its own span.
+    let input = crate::otel::otel_span!("prompt").in_scope(read_line)?;
 
     let r = match &*input.to_lowercase() {
         "y" | "yes" => PromptChoice::Yes,
@@ -93,7 +95,10 @@ pub(crate) fn read_line() -> eyre::Result<String> {
     .context("unable to read from stdin for confirmation")
 }
 
-pub(crate) async fn clean_exit_with_message(message: impl AsRef<str>) -> ! {
+/// Print `message`, and give the result of a run that stops with no error.
+///
+/// The run returns the result: it does not exit here, because the spans of the run must end first.
+pub(crate) fn clean_exit_with_message(message: impl AsRef<str>) -> eyre::Result<ExitCode> {
     eprintln!("{}", message.as_ref());
-    std::process::exit(0)
+    Ok(ExitCode::SUCCESS)
 }

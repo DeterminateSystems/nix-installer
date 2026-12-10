@@ -88,10 +88,9 @@ impl CommandExecute for SplitReceipt {
                 {
                     PromptChoice::Yes => break,
                     PromptChoice::No => {
-                        crate::cli::interaction::clean_exit_with_message(
+                        return crate::cli::interaction::clean_exit_with_message(
                             "Okay, didn't do anything! Bye!",
-                        )
-                        .await
+                        );
                     },
                     PromptChoice::Explain => (),
                 }

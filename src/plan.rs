@@ -59,15 +59,23 @@ impl InstallPlan {
     }
 
     pub async fn pre_uninstall_check(&self) -> Result<(), NixInstallerError> {
-        self.planner.platform_check().await?;
-        self.planner.pre_uninstall_check().await?;
-        Ok(())
+        let span = crate::otel::otel_span!("pre_uninstall_check");
+        crate::otel::in_span(span, async {
+            self.planner.platform_check().await?;
+            self.planner.pre_uninstall_check().await?;
+            Ok(())
+        })
+        .await
     }
 
     pub async fn pre_install_check(&self) -> Result<(), NixInstallerError> {
-        self.planner.platform_check().await?;
-        self.planner.pre_install_check().await?;
-        Ok(())
+        let span = crate::otel::otel_span!("pre_install_check");
+        crate::otel::in_span(span, async {
+            self.planner.platform_check().await?;
+            self.planner.pre_install_check().await?;
+            Ok(())
+        })
+        .await
     }
 
     #[tracing::instrument(level = "debug", skip_all)]
@@ -144,8 +152,21 @@ impl InstallPlan {
         Ok(buf)
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
+    /// Run each action of the plan, in sequence.
     pub async fn install<T>(
+        &mut self,
+        feedback: T,
+        cancel_channel: impl Into<Option<Receiver<()>>>,
+    ) -> Result<(), NixInstallerError>
+    where
+        T: crate::feedback::Feedback,
+    {
+        let span = crate::otel::otel_span!("install");
+        crate::otel::in_span(span, self.install_inner(feedback, cancel_channel)).await
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn install_inner<T>(
         &mut self,
         mut feedback: T,
         cancel_channel: impl Into<Option<Receiver<()>>>,
@@ -170,9 +191,6 @@ impl InstallPlan {
                     if let Err(err) = self.write_receipt().await {
                         tracing::error!("Error saving receipt: {:?}", err);
                     }
-
-                    feedback.install_cancelled().await;
-
                     return Err(NixInstallerError::Cancelled);
                 }
             }
@@ -184,9 +202,6 @@ impl InstallPlan {
                 }
 
                 let err = NixInstallerError::Action(err);
-
-                feedback.install_failed(&err).await;
-
                 return Err(err);
             }
         }
@@ -197,8 +212,6 @@ impl InstallPlan {
             .await
             .map_err(NixInstallerError::SelfTest)
         {
-            feedback.self_test_failed(&err).await;
-
             tracing::warn!("{err:?}")
         }
 
@@ -283,10 +296,23 @@ impl InstallPlan {
         Ok(buf)
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
+    /// Revert each action of the plan, in reverse sequence.
     pub async fn uninstall<T>(
         &mut self,
-        mut feedback: T,
+        feedback: T,
+        cancel_channel: impl Into<Option<Receiver<()>>>,
+    ) -> Result<(), NixInstallerError>
+    where
+        T: crate::feedback::Feedback,
+    {
+        let span = crate::otel::otel_span!("uninstall");
+        crate::otel::in_span(span, self.uninstall_inner(feedback, cancel_channel)).await
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn uninstall_inner<T>(
+        &mut self,
+        _feedback: T,
         cancel_channel: impl Into<Option<Receiver<()>>>,
     ) -> Result<(), NixInstallerError>
     where
@@ -310,9 +336,6 @@ impl InstallPlan {
                     if let Err(err) = self.write_receipt().await {
                         tracing::error!("Error saving receipt: {:?}", err);
                     }
-
-                    feedback.uninstall_cancelled().await;
-
                     return Err(NixInstallerError::Cancelled);
                 }
             }
@@ -324,11 +347,9 @@ impl InstallPlan {
         }
 
         if errors.is_empty() {
-            feedback.uninstall_succeeded().await;
             Ok(())
         } else {
             let err = NixInstallerError::ActionRevert(errors);
-            feedback.uninstall_failed(&err).await;
             Err(err)
         }
     }
@@ -350,9 +371,8 @@ impl InstallPlan {
 
     pub(crate) async fn write_receipt(&self) -> Result<(), NixInstallerError> {
         let install_receipt_path = PathBuf::from(RECEIPT_LOCATION);
-        write_receipt(self, &install_receipt_path).await?;
-
-        Ok(())
+        let span = crate::otel::otel_span!("write_receipt");
+        crate::otel::in_span(span, write_receipt(self, &install_receipt_path)).await
     }
 }
 

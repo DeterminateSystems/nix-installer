@@ -177,6 +177,11 @@ pub enum BuiltinPlanner {
 impl BuiltinPlanner {
     /// Heuristically determine the default planner for the target system
     pub async fn default() -> Result<Self, PlannerError> {
+        let span = crate::otel::otel_span!("detect_planner");
+        crate::otel::in_span(span, Self::detect()).await
+    }
+
+    async fn detect() -> Result<Self, PlannerError> {
         use target_lexicon::{Architecture, OperatingSystem};
         match (Architecture::host(), OperatingSystem::host()) {
             (Architecture::X86_64, OperatingSystem::Linux) => Self::detect_linux_distro().await,
@@ -258,12 +263,20 @@ impl BuiltinPlanner {
     }
 
     pub async fn plan(self) -> Result<InstallPlan, NixInstallerError> {
-        match self {
-            BuiltinPlanner::Linux(planner) => InstallPlan::plan(planner).await,
-            BuiltinPlanner::SteamDeck(planner) => InstallPlan::plan(planner).await,
-            BuiltinPlanner::Ostree(planner) => InstallPlan::plan(planner).await,
-            BuiltinPlanner::Macos(planner) => InstallPlan::plan(planner).await,
-        }
+        let span = crate::otel::otel_span!(
+            "plan",
+            nix_installer.planner = self.typetag_name(),
+            nix_installer.determinate = self.common_settings().distribution().is_determinate(),
+        );
+        crate::otel::in_span(span, async move {
+            match self {
+                BuiltinPlanner::Linux(planner) => InstallPlan::plan(planner).await,
+                BuiltinPlanner::SteamDeck(planner) => InstallPlan::plan(planner).await,
+                BuiltinPlanner::Ostree(planner) => InstallPlan::plan(planner).await,
+                BuiltinPlanner::Macos(planner) => InstallPlan::plan(planner).await,
+            }
+        })
+        .await
     }
     pub fn boxed(self) -> Box<dyn Planner> {
         match self {

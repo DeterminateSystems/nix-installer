@@ -77,8 +77,17 @@ impl Shell {
         }
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     pub async fn self_test(&self) -> Result<(), SelfTestError> {
+        let span = crate::otel::otel_span!(
+            "self_test.shell",
+            otel.name = %format!("self_test {self}"),
+            nix_installer.shell = %self,
+        );
+        crate::otel::in_span(span, self.self_test_inner()).await
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    async fn self_test_inner(&self) -> Result<(), SelfTestError> {
         let executable = self.executable();
 
         tracing::info!("Running self test for shell {executable}");
@@ -145,7 +154,7 @@ impl Shell {
         }
     }
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(level = "debug", skip_all)]
     pub fn discover() -> Vec<Shell> {
         let mut found_shells = vec![];
         for shell in Self::all() {
@@ -158,7 +167,11 @@ impl Shell {
     }
 }
 
-#[tracing::instrument(level = "debug", skip_all)]
+#[tracing::instrument(
+    target = "otel::nix_installer",
+    skip_all,
+    fields(otel.status_code = tracing::field::Empty, error.type = tracing::field::Empty)
+)]
 pub async fn self_test() -> Result<(), Vec<SelfTestError>> {
     let shells = Shell::discover();
 
@@ -176,6 +189,7 @@ pub async fn self_test() -> Result<(), Vec<SelfTestError>> {
     if failures.is_empty() {
         Ok(())
     } else {
+        crate::otel::record_error(&tracing::Span::current(), "SelfTest");
         Err(failures)
     }
 }
