@@ -20,6 +20,9 @@ pub struct BootstrapLaunchctlService {
     path: PathBuf,
     is_present: bool,
     is_disabled: bool,
+    /// `true` if `execute` loaded the service, and `false` if the service was already loaded or `execute` did not run.
+    #[serde(skip)]
+    newly_loaded: bool,
 }
 
 impl BootstrapLaunchctlService {
@@ -53,7 +56,12 @@ impl BootstrapLaunchctlService {
             path,
             is_present,
             is_disabled,
+            newly_loaded: false,
         }))
+    }
+
+    pub(crate) fn newly_loaded(&self) -> bool {
+        self.newly_loaded
     }
 }
 
@@ -93,6 +101,7 @@ impl Action for BootstrapLaunchctlService {
             path,
             is_present,
             is_disabled,
+            newly_loaded,
         } = self;
 
         if *is_disabled {
@@ -113,7 +122,7 @@ impl Action for BootstrapLaunchctlService {
                 .map_err(Self::error)?;
         }
 
-        crate::action::macos::retry_bootstrap(DARWIN_LAUNCHD_DOMAIN, service, path)
+        *newly_loaded = crate::action::macos::retry_bootstrap(DARWIN_LAUNCHD_DOMAIN, service, path)
             .await
             .map_err(Self::error)?;
 

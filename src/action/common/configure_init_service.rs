@@ -313,9 +313,10 @@ impl Action for ConfigureInitService {
                     }
                 }
 
-                crate::action::macos::retry_bootstrap(domain, service, service_dest)
-                    .await
-                    .map_err(Self::error)?;
+                let newly_loaded =
+                    crate::action::macos::retry_bootstrap(domain, service, service_dest)
+                        .await
+                        .map_err(Self::error)?;
 
                 let is_disabled = crate::action::macos::service_is_disabled(domain, service)
                     .await
@@ -333,7 +334,11 @@ impl Action for ConfigureInitService {
                 }
 
                 if *start_daemon {
-                    crate::action::macos::retry_kickstart(domain, service)
+                    // It is possible that a service that launchd loaded a moment ago runs already (`RunAtLoad`).
+                    // If we stop it, launchd waits for its throttle interval before it starts the service again.
+                    // Thus, only stop the instance of a service that was loaded before this run.
+                    let kill = !newly_loaded;
+                    crate::action::macos::retry_kickstart(domain, service, kill)
                         .await
                         .map_err(Self::error)?;
                 }

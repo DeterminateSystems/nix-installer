@@ -152,12 +152,14 @@ pub(crate) async fn wait_for_nix_store_dir() -> Result<(), ActionErrorKind> {
 
 /// Wait for `launchctl bootstrap {domain} {service_path}` to succeed up to `retry_tokens * 500ms` amount
 /// of time.
+///
+/// Returns `true` if this call loaded the service, and `false` if the service was already loaded.
 #[tracing::instrument]
 pub(crate) async fn retry_bootstrap(
     domain: &str,
     service_name: &str,
     service_path: &Path,
-) -> Result<(), ActionErrorKind> {
+) -> Result<bool, ActionErrorKind> {
     let check_service_running = execute_command(
         Command::new("launchctl")
             .process_group(0)
@@ -172,7 +174,7 @@ pub(crate) async fn retry_bootstrap(
     if check_service_running.is_ok() {
         // NOTE(cole-h): if `launchctl print` succeeds, that means the service is already loaded
         // and so our retry will fail.
-        return Ok(());
+        return Ok(false);
     }
 
     let mut retry_tokens: usize = 10;
@@ -203,7 +205,7 @@ pub(crate) async fn retry_bootstrap(
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
 
-    Ok(())
+    Ok(true)
 }
 
 /// Wait for `launchctl bootout {domain}/{service_name}` to succeed up to `retry_tokens * 500ms` amount
@@ -278,10 +280,15 @@ pub(crate) async fn remove_socket_path(path: &Path) {
 
 /// Wait for `launchctl kickstart {domain}/{service_name}` to succeed up to `retry_tokens * 500ms` amount
 /// of time.
+///
+/// If `kill` is `true`, launchd stops the instance that runs before it starts the service (`-k`).
+/// launchd does not start a service again in less than its throttle interval (10 seconds by default).
+/// Thus `kill` makes this function wait for that interval when the service started a moment ago.
 #[tracing::instrument]
 pub(crate) async fn retry_kickstart(
     domain: &str,
     service_name: &str,
+    kill: bool,
 ) -> Result<(), ActionErrorKind> {
     let service_identifier = [domain, service_name].join("/");
 
@@ -290,7 +297,9 @@ pub(crate) async fn retry_kickstart(
         let mut command = Command::new("launchctl");
         command.process_group(0);
         command.arg("kickstart");
-        command.arg("-k");
+        if kill {
+            command.arg("-k");
+        }
         command.arg(&service_identifier);
         command.stdin(std::process::Stdio::null());
         command.stderr(std::process::Stdio::null());

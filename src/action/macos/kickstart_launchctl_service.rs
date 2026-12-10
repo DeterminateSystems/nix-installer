@@ -94,7 +94,7 @@ impl Action for KickstartLaunchctlService {
 
     #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
-        super::retry_kickstart(&self.domain, &self.service)
+        super::retry_kickstart(&self.domain, &self.service, true)
             .await
             .map_err(Self::error)?;
 
