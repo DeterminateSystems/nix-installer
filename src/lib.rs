@@ -78,6 +78,7 @@ mod distribution;
 mod error;
 pub mod feedback;
 mod os;
+pub mod otel;
 mod plan;
 pub mod planner;
 mod profile;
