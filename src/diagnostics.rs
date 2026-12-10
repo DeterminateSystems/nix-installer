@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use detsys_ids_client::{Builder, Map, Recorder, Worker};
 use reqwest::Url;
 
+use crate::error::ErrorDiagnostic;
 use crate::CertificateError;
 
 /// The static of an action attempt
@@ -146,8 +147,6 @@ pub enum DiagnosticError {
     #[error(transparent)]
     Certificate(#[from] CertificateError),
 }
-
-pub use crate::error::ErrorDiagnostic;
 
 impl ErrorDiagnostic for DiagnosticError {
     fn diagnostic(&self) -> String {

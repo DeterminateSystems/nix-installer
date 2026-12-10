@@ -200,7 +200,11 @@ use std::{error::Error, os::unix::process::ExitStatusExt as _, process::Output};
 use tokio::task::JoinError;
 use tracing::Span;
 
-use crate::{error::HasExpectedErrors, settings::UrlOrPathError, CertificateError};
+use crate::{
+    error::{ErrorDiagnostic, HasExpectedErrors},
+    settings::UrlOrPathError,
+    CertificateError,
+};
 
 /// An action which can be reverted or completed, with an action state
 ///
@@ -330,14 +334,9 @@ impl ActionError {
     pub fn action_tag(&self) -> &ActionTag {
         &self.action_tag
     }
-
-    pub fn diagnostic(&self) -> String {
-        use crate::error::ErrorDiagnostic;
-        self.kind.diagnostic()
-    }
 }
 
-impl crate::error::ErrorDiagnostic for ActionError {
+impl ErrorDiagnostic for ActionError {
     fn diagnostic(&self) -> String {
         self.kind.diagnostic()
     }
@@ -612,7 +611,7 @@ impl HasExpectedErrors for ActionErrorKind {
     }
 }
 
-impl crate::error::ErrorDiagnostic for ActionErrorKind {
+impl ErrorDiagnostic for ActionErrorKind {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
         let context = match self {

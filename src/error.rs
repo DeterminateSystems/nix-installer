@@ -121,7 +121,7 @@ impl HasExpectedErrors for NixInstallerError {
     }
 }
 
-impl crate::error::ErrorDiagnostic for NixInstallerError {
+impl ErrorDiagnostic for NixInstallerError {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
         let context = match self {
