@@ -475,7 +475,7 @@ where
     Ok(gid)
 }
 
-#[tracing::instrument(level = "debug")]
+#[tracing::instrument]
 async fn get_existing_receipt() -> Option<InstallPlan> {
     match std::path::Path::new(RECEIPT_LOCATION).exists() {
         true => {
@@ -501,7 +501,7 @@ async fn get_existing_receipt() -> Option<InstallPlan> {
     }
 }
 
-#[tracing::instrument(level = "debug", skip_all)]
+#[tracing::instrument(skip_all)]
 fn find_users_and_groups(
     existing_receipt: Option<InstallPlan>,
 ) -> color_eyre::Result<Option<(InstallPlan, usize, CreateUsersAndGroups)>> {
