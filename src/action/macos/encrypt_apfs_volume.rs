@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::time::Duration;
 
 use crate::{
@@ -31,7 +32,7 @@ pub struct EncryptApfsVolume {
 }
 
 impl EncryptApfsVolume {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "encrypt_apfs_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         distribution: Distribution,
         disk: impl AsRef<Path>,
@@ -55,7 +56,7 @@ impl EncryptApfsVolume {
         command.stdout(Stdio::null());
         command.stderr(Stdio::null());
         if command
-            .status()
+            .traced_status()
             .await
             .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?
             .success()
@@ -183,7 +184,7 @@ impl Action for EncryptApfsVolume {
             tracing::debug!(%retry_tokens, command = ?command.as_std(), "Waiting for volume mounting to succeed");
 
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
@@ -252,10 +253,11 @@ impl Action for EncryptApfsVolume {
             command.stderr(Stdio::piped());
             tracing::trace!(command = ?command.as_std(), "Executing");
             let mut child = command
-                .spawn()
+                .traced_spawn()
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
             let mut stdin = child
+                .child
                 .stdin
                 .take()
                 .expect("child should have had a stdin handle");

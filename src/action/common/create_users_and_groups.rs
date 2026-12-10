@@ -21,7 +21,7 @@ pub struct CreateUsersAndGroups {
 }
 
 impl CreateUsersAndGroups {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_users_and_group", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(settings: CommonSettings) -> Result<StatefulAction<Self>, ActionError> {
         let create_group = CreateGroup::plan(
             settings.nix_build_group_name.clone(),
@@ -136,7 +136,6 @@ impl Action for CreateUsersAndGroups {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             create_users,
@@ -258,7 +257,6 @@ impl Action for CreateUsersAndGroups {
         }
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
         for create_user in self.create_users.iter_mut() {

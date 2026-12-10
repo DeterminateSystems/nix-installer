@@ -64,7 +64,7 @@ pub struct MyAction {
 
 
 impl MyAction {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "my_action", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         Ok(Self { my_field: "my field".to_string() }.into())
     }
@@ -93,7 +93,6 @@ impl Action for MyAction {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         // Execute steps ...
         Ok(())
@@ -103,7 +102,6 @@ impl Action for MyAction {
          vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         // Revert steps...
         Ok(())
@@ -202,7 +200,11 @@ use std::{error::Error, os::unix::process::ExitStatusExt as _, process::Output};
 use tokio::task::JoinError;
 use tracing::Span;
 
-use crate::{error::HasExpectedErrors, settings::UrlOrPathError, CertificateError};
+use crate::{
+    error::{ErrorDiagnostic, HasExpectedErrors},
+    settings::UrlOrPathError,
+    CertificateError,
+};
 
 /// An action which can be reverted or completed, with an action state
 ///
@@ -332,10 +334,10 @@ impl ActionError {
     pub fn action_tag(&self) -> &ActionTag {
         &self.action_tag
     }
+}
 
-    #[cfg(feature = "diagnostics")]
-    pub fn diagnostic(&self) -> String {
-        use crate::diagnostics::ErrorDiagnostic;
+impl ErrorDiagnostic for ActionError {
+    fn diagnostic(&self) -> String {
         self.kind.diagnostic()
     }
 }
@@ -498,7 +500,6 @@ pub enum ActionErrorKind {
         command = .command,
     )]
     Command {
-        #[cfg(feature = "diagnostics")]
         program: String,
         command: String,
         #[source]
@@ -521,7 +522,6 @@ pub enum ActionErrorKind {
         },
     )]
     CommandOutput {
-        #[cfg(feature = "diagnostics")]
         program: String,
         command: String,
         output: Output,
@@ -585,7 +585,6 @@ pub enum ActionErrorKind {
 impl ActionErrorKind {
     pub fn command(command: &tokio::process::Command, error: std::io::Error) -> Self {
         Self::Command {
-            #[cfg(feature = "diagnostics")]
             program: command.as_std().get_program().to_string_lossy().into(),
             command: format!("{:?}", command.as_std()),
             error,
@@ -593,7 +592,6 @@ impl ActionErrorKind {
     }
     pub fn command_output(command: &tokio::process::Command, output: std::process::Output) -> Self {
         Self::CommandOutput {
-            #[cfg(feature = "diagnostics")]
             program: command.as_std().get_program().to_string_lossy().into(),
             command: format!("{:?}", command.as_std()),
             output,
@@ -613,8 +611,7 @@ impl HasExpectedErrors for ActionErrorKind {
     }
 }
 
-#[cfg(feature = "diagnostics")]
-impl crate::diagnostics::ErrorDiagnostic for ActionErrorKind {
+impl ErrorDiagnostic for ActionErrorKind {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
         let context = match self {

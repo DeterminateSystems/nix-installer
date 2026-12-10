@@ -166,7 +166,6 @@ impl CommandExecute for Install {
             match res {
                 Ok(plan) => plan,
                 Err(err) => {
-                    feedback.planning_failed(&err).await;
                     if let Some(expected) = err.expected() {
                         eprintln!("{}", expected.red());
                         return Ok(ExitCode::FAILURE);
@@ -175,9 +174,6 @@ impl CommandExecute for Install {
                 },
             }
         };
-
-        feedback.planning_succeeded().await;
-
         if let Err(err) = install_plan.pre_install_check().await {
             if let Some(expected) = err.expected() {
                 eprintln!("{}", expected.red());
@@ -202,10 +198,9 @@ impl CommandExecute for Install {
                     PromptChoice::Yes => break,
                     PromptChoice::Explain => currently_explaining = true,
                     PromptChoice::No => {
-                        interaction::clean_exit_with_message(
+                        return interaction::clean_exit_with_message(
                             "Okay, not continuing with the installation. Bye!",
-                        )
-                        .await
+                        );
                     },
                 }
             }
@@ -251,10 +246,9 @@ impl CommandExecute for Install {
                             PromptChoice::Yes => break,
                             PromptChoice::Explain => currently_explaining = true,
                             PromptChoice::No => {
-                                interaction::clean_exit_with_message(
+                                return interaction::clean_exit_with_message(
                                     "Okay, didn't do anything! Bye!",
-                                )
-                                .await
+                                );
                             },
                         }
                     }

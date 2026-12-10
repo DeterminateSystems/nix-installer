@@ -20,7 +20,7 @@ pub struct UnmountApfsVolume {
 }
 
 impl UnmountApfsVolume {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "unmount_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         disk: impl AsRef<Path>,
         name: String,
@@ -29,7 +29,7 @@ impl UnmountApfsVolume {
         Ok(Self { disk, name }.into())
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "unmount_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan_skip_if_already_mounted_to_nix(
         disk: impl AsRef<Path>,
         name: String,
@@ -76,7 +76,6 @@ impl Action for UnmountApfsVolume {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let currently_mounted = {
             let the_plist = DiskUtilInfoOutput::for_volume_name(&self.name)
@@ -107,7 +106,6 @@ impl Action for UnmountApfsVolume {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let currently_mounted = {
             let the_plist = DiskUtilInfoOutput::for_volume_name(&self.name)

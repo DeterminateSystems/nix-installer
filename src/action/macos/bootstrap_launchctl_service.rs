@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::path::{Path, PathBuf};
 
 use tokio::process::Command;
@@ -26,7 +27,7 @@ pub struct BootstrapLaunchctlService {
 }
 
 impl BootstrapLaunchctlService {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "bootstrap_launchctl_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(service: &str, path: &str) -> Result<StatefulAction<Self>, ActionError> {
         let service = service.to_owned();
         let path = PathBuf::from(path);
@@ -40,7 +41,7 @@ impl BootstrapLaunchctlService {
             command.stdout(std::process::Stdio::piped());
             command.stderr(std::process::Stdio::piped());
             let command_output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?;
             // We presume that success means it's found
@@ -94,7 +95,6 @@ impl Action for BootstrapLaunchctlService {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             service,
@@ -140,7 +140,6 @@ impl Action for BootstrapLaunchctlService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         crate::action::macos::retry_bootout(DARWIN_LAUNCHD_DOMAIN, &self.service)
             .await

@@ -27,7 +27,7 @@ pub struct CreateDeterminateVolumeService {
 }
 
 impl CreateDeterminateVolumeService {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_determinate_volume_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         path: impl AsRef<Path>,
         mount_service_label: impl Into<String>,
@@ -130,7 +130,6 @@ impl Action for CreateDeterminateVolumeService {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             path,
@@ -173,7 +172,6 @@ impl Action for CreateDeterminateVolumeService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         crate::util::remove_file(&self.path, OnMissing::Ignore)
             .await

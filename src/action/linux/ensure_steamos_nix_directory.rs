@@ -20,7 +20,7 @@ This action ensures that the folder does indeed exist.
 pub struct EnsureSteamosNixDirectory;
 
 impl EnsureSteamosNixDirectory {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "ensure_steamos_nix_directory", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         if which::which("steamos-readonly").is_err() {
             return Err(Self::error(ActionErrorKind::MissingSteamosBinary(
@@ -60,7 +60,6 @@ impl Action for EnsureSteamosNixDirectory {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         execute_command(
             Command::new("steamos-readonly")
@@ -93,7 +92,6 @@ impl Action for EnsureSteamosNixDirectory {
         vec![]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         // noop
 

@@ -21,7 +21,7 @@ pub struct ProvisionDeterminateNixd {
 }
 
 impl ProvisionDeterminateNixd {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "provision_determinate_nixd", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         Ok(StatefulAction::uncompleted(Self {
             binary_location: DETERMINATE_NIXD_BINARY_PATH.into(),
@@ -54,7 +54,6 @@ impl Action for ProvisionDeterminateNixd {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let bytes = crate::distribution::DETERMINATE_NIXD_BINARY;
 
@@ -90,7 +89,6 @@ impl Action for ProvisionDeterminateNixd {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         crate::util::remove_file(&self.binary_location, OnMissing::Ignore)
             .await

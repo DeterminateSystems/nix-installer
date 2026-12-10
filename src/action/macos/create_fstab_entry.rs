@@ -24,7 +24,7 @@ pub struct CreateFstabEntry {
 }
 
 impl CreateFstabEntry {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_fstab_entry", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(apfs_volume_label: String) -> Result<StatefulAction<Self>, ActionError> {
         Ok(StatefulAction::uncompleted(Self { apfs_volume_label }))
     }
@@ -57,7 +57,6 @@ impl Action for CreateFstabEntry {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let fstab_path = Path::new(FSTAB_PATH);
         let uuid = match get_disk_info_for_label(&self.apfs_volume_label)
@@ -123,7 +122,6 @@ impl Action for CreateFstabEntry {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let fstab_path = Path::new(FSTAB_PATH);
 

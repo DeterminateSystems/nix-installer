@@ -13,7 +13,7 @@ pub struct DeleteUsersInGroup {
 }
 
 impl DeleteUsersInGroup {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "delete_users_in_group", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         group_name: String,
         group_id: u32,
@@ -72,7 +72,6 @@ impl Action for DeleteUsersInGroup {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         for delete_user in self.delete_users.iter_mut() {
             delete_user.try_execute().await.map_err(Self::error)?;
@@ -96,7 +95,6 @@ impl Action for DeleteUsersInGroup {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
         for delete_user in self.delete_users.iter_mut() {

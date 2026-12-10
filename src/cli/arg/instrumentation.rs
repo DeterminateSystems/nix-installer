@@ -3,7 +3,7 @@ use std::error::Error;
 use std::io::IsTerminal;
 use tracing_error::ErrorLayer;
 use tracing_subscriber::{
-    filter::Directive, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter,
+    filter::Directive, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer,
 };
 
 #[derive(Clone, Default, Debug, clap::ValueEnum)]
@@ -53,27 +53,36 @@ impl Instrumentation {
     }
 
     pub fn setup(&self) -> eyre::Result<()> {
-        let filter_layer = self.filter_layer()?;
+        self.setup_with(None::<tracing_subscriber::layer::Identity>)
+    }
 
+    /// The same as [`setup`](Self::setup), with one more layer, like the layer that exports the spans.
+    ///
+    /// The log filter applies to the terminal output and to the span trace of an error.
+    /// It does not apply to `layer`, which has its own filter.
+    pub fn setup_with<L>(&self, layer: Option<L>) -> eyre::Result<()>
+    where
+        L: Layer<tracing_subscriber::Registry> + Send + Sync + 'static,
+    {
         let registry = tracing_subscriber::registry()
-            .with(filter_layer)
-            .with(ErrorLayer::default());
+            .with(layer)
+            .with(ErrorLayer::default().with_filter(self.filter_layer()?));
 
         match self.logger {
             Logger::Compact => {
-                let fmt_layer = self.fmt_layer_compact();
+                let fmt_layer = self.fmt_layer_compact().with_filter(self.filter_layer()?);
                 registry.with(fmt_layer).try_init()?
             },
             Logger::Full => {
-                let fmt_layer = self.fmt_layer_full();
+                let fmt_layer = self.fmt_layer_full().with_filter(self.filter_layer()?);
                 registry.with(fmt_layer).try_init()?
             },
             Logger::Pretty => {
-                let fmt_layer = self.fmt_layer_pretty();
+                let fmt_layer = self.fmt_layer_pretty().with_filter(self.filter_layer()?);
                 registry.with(fmt_layer).try_init()?
             },
             Logger::Json => {
-                let fmt_layer = self.fmt_layer_json();
+                let fmt_layer = self.fmt_layer_json().with_filter(self.filter_layer()?);
                 registry.with(fmt_layer).try_init()?
             },
         }

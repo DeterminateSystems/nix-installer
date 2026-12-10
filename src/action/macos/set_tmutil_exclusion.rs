@@ -32,7 +32,7 @@ pub struct SetTmutilExclusion {
 }
 
 impl SetTmutilExclusion {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "set_tmutil_exclusion", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(path: impl AsRef<Path>) -> Result<StatefulAction<Self>, ActionError> {
         Ok(Self {
             path: path.as_ref().to_path_buf(),
@@ -66,7 +66,6 @@ impl Action for SetTmutilExclusion {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let tmutil_ret = execute_command(
             Command::new("tmutil")
@@ -96,7 +95,6 @@ impl Action for SetTmutilExclusion {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let tmutil_ret = execute_command(
             Command::new("tmutil")

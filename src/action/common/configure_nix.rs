@@ -25,7 +25,7 @@ pub struct ConfigureNix {
 }
 
 impl ConfigureNix {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "configure_nix", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         shell_profile_locations: ShellProfileLocations,
         settings: &CommonSettings,
@@ -160,7 +160,6 @@ impl Action for ConfigureNix {
         buf
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             setup_default_profile,
@@ -207,7 +206,6 @@ impl Action for ConfigureNix {
         buf
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
         if let Some(configure_shell_profile) = &mut self.configure_shell_profile {

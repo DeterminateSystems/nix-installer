@@ -18,6 +18,7 @@ pub(crate) mod set_tmutil_exclusion;
 pub(crate) mod set_tmutil_exclusions;
 pub(crate) mod unmount_apfs_volume;
 
+use crate::otel::TracedCommand as _;
 use std::time::Duration;
 use std::{io::ErrorKind, path::Path};
 
@@ -62,7 +63,7 @@ pub(crate) async fn get_disk_info_for_label(
 
     tracing::trace!(command = command_str, "Executing");
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
 
@@ -134,7 +135,7 @@ pub(crate) async fn wait_for_nix_store_dir() -> Result<(), ActionErrorKind> {
         command.stdout(std::process::Stdio::null());
         tracing::debug!(%retry_tokens, command = ?command.as_std(), "Checking for Nix Store mount path existence");
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| ActionErrorKind::command(&command, e))?;
         if output.status.success() {
@@ -190,7 +191,7 @@ pub(crate) async fn retry_bootstrap(
         tracing::debug!(%retry_tokens, command = ?command.as_std(), "Waiting for bootstrap to succeed");
 
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| ActionErrorKind::command(&command, e))?;
 
@@ -243,7 +244,7 @@ pub(crate) async fn retry_bootout(domain: &str, service_name: &str) -> Result<()
         tracing::debug!(%retry_tokens, command = ?command.as_std(), "Waiting for bootout to succeed");
 
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| ActionErrorKind::command(&command, e))?;
 
@@ -307,7 +308,7 @@ pub(crate) async fn retry_kickstart(
         tracing::debug!(%retry_tokens, command = ?command.as_std(), "Waiting for kickstart to succeed");
 
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| ActionErrorKind::command(&command, e))?;
 

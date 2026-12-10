@@ -457,18 +457,38 @@ The option remains available for now, but we may remove it in a future release.
 The goal of Determinate Nix Installer is to successfully and correctly install Nix.
 The `curl | sh` pipeline and the installer collects a little bit of anonymous diagnostic information to help us make that true.
 
-The anonymous diagnostics we collect to help us improve the installer includes:
+The anonymous diagnostics come in two parts.
+
+The installer sends one event when an install succeeds.
+The event includes:
 
 - The installer version
 - Which planner is used (`linux`, `macos`, `steam-deck`)
-- What action was taken (install, uninstall)
-- The result (`Success`, `Failure`, `Pending`, or `Cancelled`)
 - The customized planner setting names (_not_ the values)
 - Information about your host, like the OS and version, architecture, binary format, etc.
 - Whether you're in CI or not
-- A high level description of what the failure was, like if a specific command failed.
+
+The installer also sends an [OpenTelemetry] trace of each run.
+The trace includes:
+
+- The installer version, the OS, and the architecture
+- The name and the ID of your host (`host.name` and `host.id`)
+- Which subcommand ran (like `install` or `uninstall`), and which planner is used
+- Each step of the run, how long it took, and its details, like the file paths and the user names it used
+- The name and the exit code of each program the installer ran (_not_ the arguments)
+- The host, the path, and the status code of each HTTP request (_not_ the query)
+- A high level description of what a failure was, like if a specific command failed
+- The log lines of the run, at the debug level and above
+
+The trace does not include file contents or the arguments of the programs that have a secret.
+
+If the `TRACEPARENT` environment variable is set, the run is a part of that trace.
+The installer gives a `TRACEPARENT` to each program it runs.
 
 To disable diagnostic reporting, set the diagnostics URL to an empty string by passing `--diagnostic-endpoint=""` or setting `NIX_INSTALLER_DIAGNOSTIC_ENDPOINT=""`.
+This disables the event and the trace.
+To disable only the trace, set `OTEL_SDK_DISABLED=true`.
+To send the trace to your own collector, set the standard `OTEL_EXPORTER_OTLP_ENDPOINT` environment variable.
 
 You can read the full privacy policy for [Determinate Systems][detsys], the creators of Determinate Nix Installer, [here][privacy].
 
@@ -496,6 +516,7 @@ You can read the full privacy policy for [Determinate Systems][detsys], the crea
 [nixgl]: https://github.com/guibou/nixGL
 [openssl]: https://openssl.org
 [podman]: https://podman.io
+[OpenTelemetry]: https://opentelemetry.io
 [privacy]: https://determinate.systems/policies/privacy
 [releases]: https://github.com/DeterminateSystems/nix-installer/releases
 [rust]: https://rust-lang.org

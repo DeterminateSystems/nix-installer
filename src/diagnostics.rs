@@ -1,6 +1,8 @@
 /*! Diagnostic reporting functionality
 
-When enabled with the `diagnostics` feature (default) this module provides automated install success/failure reporting to an endpoint.
+When enabled with the `diagnostics` feature (default) this module reports each install that succeeds to an endpoint.
+
+The other results of a run are in its trace: see the [`otel`](crate::otel) module.
 
 That endpoint can be a URL such as `https://our.project.org/nix-installer/diagnostics` or `file:///home/$USER/diagnostic.json` which receives a [`DiagnosticReport`] in JSON format.
 */
@@ -10,10 +12,8 @@ use std::path::PathBuf;
 use detsys_ids_client::{Builder, Map, Recorder, Worker};
 use reqwest::Url;
 
-use crate::{
-    action::ActionError, planner::PlannerError, settings::InstallSettingsError, CertificateError,
-    NixInstallerError,
-};
+use crate::error::ErrorDiagnostic;
+use crate::CertificateError;
 
 /// The static of an action attempt
 #[derive(Debug, serde::Deserialize, serde::Serialize, Clone)]
@@ -38,53 +38,11 @@ pub enum Action {
 pub struct Report {
     action: Action,
     status: Status,
-    /// Generally this includes the [`strum::IntoStaticStr`] representation of the error, we take special care not to include parameters of the error (which may include secrets)
-    failure_chain: Option<Vec<String>>,
 }
 
 impl Report {
     fn new(action: Action, status: Status) -> Self {
-        Report {
-            action,
-            status,
-            failure_chain: None,
-        }
-    }
-
-    fn set_failure_chain(mut self, err: &NixInstallerError) -> Self {
-        let mut failure_chain = vec![];
-        let diagnostic = err.diagnostic();
-        failure_chain.push(diagnostic);
-
-        let mut walker: &dyn std::error::Error = &err;
-        while let Some(source) = walker.source() {
-            if let Some(downcasted) = source.downcast_ref::<ActionError>() {
-                let downcasted_diagnostic = downcasted.kind().diagnostic();
-                failure_chain.push(downcasted_diagnostic);
-            }
-            if let Some(downcasted) = source.downcast_ref::<Box<ActionError>>() {
-                let downcasted_diagnostic = downcasted.kind().diagnostic();
-                failure_chain.push(downcasted_diagnostic);
-            }
-            if let Some(downcasted) = source.downcast_ref::<PlannerError>() {
-                let downcasted_diagnostic = downcasted.diagnostic();
-                failure_chain.push(downcasted_diagnostic);
-            }
-            if let Some(downcasted) = source.downcast_ref::<InstallSettingsError>() {
-                let downcasted_diagnostic = downcasted.diagnostic();
-                failure_chain.push(downcasted_diagnostic);
-            }
-            if let Some(downcasted) = source.downcast_ref::<DiagnosticError>() {
-                let downcasted_diagnostic = downcasted.diagnostic();
-                failure_chain.push(downcasted_diagnostic);
-            }
-
-            walker = source;
-        }
-
-        self.failure_chain = Some(failure_chain);
-
-        self
+        Report { action, status }
     }
 
     fn into_properties(self) -> Option<Map> {
@@ -190,10 +148,6 @@ pub enum DiagnosticError {
     Certificate(#[from] CertificateError),
 }
 
-pub trait ErrorDiagnostic {
-    fn diagnostic(&self) -> String;
-}
-
 impl ErrorDiagnostic for DiagnosticError {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
@@ -233,54 +187,8 @@ impl crate::feedback::Feedback for DiagnosticData {
         Ok(())
     }
 
-    async fn planning_failed(&mut self, error: &crate::error::NixInstallerError) {
-        self.record(Report::new(Action::Plan, Status::Failure).set_failure_chain(error))
-            .await;
-    }
-
-    async fn planning_succeeded(&mut self) {
-        self.record(Report::new(Action::Plan, Status::Success))
-            .await;
-    }
-
-    async fn install_cancelled(&mut self) {
-        self.record(Report::new(Action::Install, Status::Cancelled))
-            .await;
-    }
-
-    async fn install_failed(&mut self, error: &crate::error::NixInstallerError) {
-        self.record(Report::new(Action::Install, Status::Failure).set_failure_chain(error))
-            .await;
-    }
-
-    async fn self_test_failed(&mut self, error: &crate::error::NixInstallerError) {
-        self.ids_client
-            .record(
-                "nix-installer:self-test-failure",
-                Report::new(Action::SelfTest, Status::Failure)
-                    .set_failure_chain(error)
-                    .into_properties(),
-            )
-            .await
-    }
-
     async fn install_succeeded(&mut self) {
         self.record(Report::new(Action::Install, Status::Success))
-            .await;
-    }
-
-    async fn uninstall_cancelled(&mut self) {
-        self.record(Report::new(Action::Uninstall, Status::Cancelled))
-            .await;
-    }
-
-    async fn uninstall_failed(&mut self, error: &crate::error::NixInstallerError) {
-        self.record(Report::new(Action::Uninstall, Status::Failure).set_failure_chain(error))
-            .await;
-    }
-
-    async fn uninstall_succeeded(&mut self) {
-        self.record(Report::new(Action::Uninstall, Status::Success))
             .await;
     }
 }

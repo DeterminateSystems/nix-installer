@@ -31,7 +31,7 @@ pub struct SetTmutilExclusions {
 }
 
 impl SetTmutilExclusions {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "set_tmutil_exclusions", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(paths: Vec<PathBuf>) -> Result<StatefulAction<Self>, ActionError> {
         /* Testing with `sudo tmutil addexclusion -p /nix` and  `sudo tmutil addexclusion -v "Nix Store"` on DetSys's Macs
            yielded this error:
@@ -89,7 +89,6 @@ impl Action for SetTmutilExclusions {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         // Just do sequential since parallelizing this will have little benefit
         for set_tmutil_exclusion in self.set_tmutil_exclusions.iter_mut() {
@@ -109,7 +108,6 @@ impl Action for SetTmutilExclusions {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
         // Just do sequential since parallelizing this will have little benefit

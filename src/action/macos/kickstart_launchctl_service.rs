@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::process::Output;
 
 use tokio::process::Command;
@@ -19,7 +20,7 @@ pub struct KickstartLaunchctlService {
 }
 
 impl KickstartLaunchctlService {
-    #[tracing::instrument(level = "debug")]
+    #[tracing::instrument(level = "debug", skip_all, name = "kickstart_launchctl_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(domain: &str, service: &str) -> Result<StatefulAction<Self>, ActionError> {
         let domain = domain.to_string();
         let service = service.to_string();
@@ -92,7 +93,6 @@ impl Action for KickstartLaunchctlService {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         super::retry_kickstart(&self.domain, &self.service, true)
             .await
@@ -108,7 +108,6 @@ impl Action for KickstartLaunchctlService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         // MacOs doesn't offer an "ensure-stopped" like they do with Kickstart
         let mut command = Command::new("launchctl");
@@ -119,7 +118,7 @@ impl Action for KickstartLaunchctlService {
         let command_str = format!("{:?}", command.as_std());
 
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?;
 

@@ -173,10 +173,9 @@ impl CommandExecute for Repair {
                 {
                     PromptChoice::Yes => break,
                     PromptChoice::No => {
-                        crate::cli::interaction::clean_exit_with_message(
+                        return crate::cli::interaction::clean_exit_with_message(
                             "Okay, not continuing with the repair. Bye!",
-                        )
-                        .await
+                        );
                     },
                     PromptChoice::Explain => (),
                 }

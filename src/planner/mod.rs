@@ -108,6 +108,8 @@ pub mod steam_deck;
 
 use std::{collections::HashMap, path::PathBuf, string::FromUtf8Error};
 
+use crate::otel::TracedStdCommand as _;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -175,6 +177,11 @@ pub enum BuiltinPlanner {
 impl BuiltinPlanner {
     /// Heuristically determine the default planner for the target system
     pub async fn default() -> Result<Self, PlannerError> {
+        let span = tracing::debug_span!("detect_planner");
+        crate::otel::in_span(span, Self::detect()).await
+    }
+
+    async fn detect() -> Result<Self, PlannerError> {
         use target_lexicon::{Architecture, OperatingSystem};
         match (Architecture::host(), OperatingSystem::host()) {
             (Architecture::X86_64, OperatingSystem::Linux) => Self::detect_linux_distro().await,
@@ -206,7 +213,7 @@ impl BuiltinPlanner {
         let is_ostree = std::process::Command::new("ostree")
             .arg("remote")
             .arg("list")
-            .output()
+            .traced_output()
             .is_ok_and(|output| output.status.success());
         if is_ostree {
             return Ok(Self::Ostree(ostree::Ostree::default().await?));
@@ -256,12 +263,20 @@ impl BuiltinPlanner {
     }
 
     pub async fn plan(self) -> Result<InstallPlan, NixInstallerError> {
-        match self {
-            BuiltinPlanner::Linux(planner) => InstallPlan::plan(planner).await,
-            BuiltinPlanner::SteamDeck(planner) => InstallPlan::plan(planner).await,
-            BuiltinPlanner::Ostree(planner) => InstallPlan::plan(planner).await,
-            BuiltinPlanner::Macos(planner) => InstallPlan::plan(planner).await,
-        }
+        let span = tracing::debug_span!(
+            "plan",
+            nix_installer.planner = self.typetag_name(),
+            nix_installer.determinate = self.common_settings().distribution().is_determinate(),
+        );
+        crate::otel::in_span(span, async move {
+            match self {
+                BuiltinPlanner::Linux(planner) => InstallPlan::plan(planner).await,
+                BuiltinPlanner::SteamDeck(planner) => InstallPlan::plan(planner).await,
+                BuiltinPlanner::Ostree(planner) => InstallPlan::plan(planner).await,
+                BuiltinPlanner::Macos(planner) => InstallPlan::plan(planner).await,
+            }
+        })
+        .await
     }
     pub fn boxed(self) -> Box<dyn Planner> {
         match self {
@@ -448,8 +463,7 @@ impl HasExpectedErrors for PlannerError {
     }
 }
 
-#[cfg(feature = "diagnostics")]
-impl crate::diagnostics::ErrorDiagnostic for PlannerError {
+impl crate::error::ErrorDiagnostic for PlannerError {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
         static_str.to_string()

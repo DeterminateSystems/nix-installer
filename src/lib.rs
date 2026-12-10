@@ -78,6 +78,7 @@ mod distribution;
 mod error;
 pub mod feedback;
 mod os;
+pub mod otel;
 mod plan;
 pub mod planner;
 mod profile;
@@ -96,13 +97,22 @@ use tokio::process::Command;
 
 use crate::action::{Action, ActionErrorKind};
 
-#[tracing::instrument(level = "debug", skip_all, fields(command = %format!("{:?}", command.as_std())))]
+/// Run a command that must succeed.
+///
+/// The span has an error status when the process does not start, or exits with a failure.
+/// The span has the name of the program and not its arguments: the arguments can have a secret in them.
+#[tracing::instrument(level = "debug", skip_all, fields(
+    otel.name = %crate::otel::program_name(command.as_std().get_program()),
+    process.executable.name = %crate::otel::program_name(command.as_std().get_program()),
+))]
 async fn execute_command(command: &mut Command) -> Result<Output, ActionErrorKind> {
-    tracing::trace!("Executing");
-    let output = command
-        .output()
-        .await
-        .map_err(|e| ActionErrorKind::command(command, e))?;
+    let span = tracing::Span::current();
+    tracing::trace!(command = ?command.as_std(), "Executing");
+    command.envs(crate::otel::propagation_env(&span));
+
+    let output = command.output().await;
+    crate::otel::record_exit(&span, output.as_ref().map(|output| &output.status));
+    let output = output.map_err(|e| ActionErrorKind::command(command, e))?;
     match output.status.success() {
         true => {
             tracing::trace!(

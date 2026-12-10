@@ -1,3 +1,4 @@
+use crate::otel::TracedRequest as _;
 use std::path::PathBuf;
 
 use bytes::{Buf, Bytes};
@@ -26,7 +27,7 @@ pub struct FetchAndUnpackNix {
 }
 
 impl FetchAndUnpackNix {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "fetch_and_unpack_nix", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         distribution: Distribution,
         url_or_path: Option<UrlOrPath>,
@@ -97,7 +98,7 @@ impl Action for FetchAndUnpackNix {
             dest = tracing::field::display(self.dest.display()),
         );
         if let Some(proxy) = &self.proxy {
-            span.record("proxy", tracing::field::display(&proxy));
+            span.record("proxy", crate::otel::url_without_credentials(proxy));
         }
         if let Some(ssl_cert_file) = &self.ssl_cert_file {
             span.record(
@@ -112,7 +113,6 @@ impl Action for FetchAndUnpackNix {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let bytes = match self.distribution.tarball_location_or(&self.url_or_path) {
             TarballLocation::InMemory(_, bytes) => Bytes::from(bytes),
@@ -136,13 +136,9 @@ impl Action for FetchAndUnpackNix {
                             .build()
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
-                        let req = client
-                            .get(url.clone())
-                            .build()
-                            .map_err(ActionErrorKind::Reqwest)
-                            .map_err(Self::error)?;
                         let res = client
-                            .execute(req)
+                            .get(url.clone())
+                            .traced_send()
                             .await
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
@@ -200,7 +196,6 @@ impl Action for FetchAndUnpackNix {
         vec![/* Deliberately empty -- this is a noop */]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         Ok(())
     }

@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use tokio::process::Command;
 use tracing::{span, Span};
 
@@ -17,7 +18,7 @@ pub struct StartSystemdUnit {
 }
 
 impl StartSystemdUnit {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "start_systemd_unit", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         unit: impl AsRef<str>,
         enable: bool,
@@ -27,7 +28,7 @@ impl StartSystemdUnit {
         command.arg("is-active");
         command.arg(unit);
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| Self::error(ActionErrorKind::command(&command, e)))?;
 
@@ -70,7 +71,6 @@ impl Action for StartSystemdUnit {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self { unit, enable } = self;
 
@@ -112,7 +112,6 @@ impl Action for StartSystemdUnit {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 

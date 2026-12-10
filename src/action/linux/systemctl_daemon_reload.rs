@@ -15,7 +15,7 @@ Run `systemctl daemon-reload` (on both execute and revert)
 pub struct SystemctlDaemonReload;
 
 impl SystemctlDaemonReload {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "systemctl_daemon_reload", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         if !Path::new("/run/systemd/system").exists() {
             return Err(Self::error(ActionErrorKind::SystemdMissing));
@@ -47,7 +47,6 @@ impl Action for SystemctlDaemonReload {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         execute_command(
             Command::new("systemctl")
@@ -65,7 +64,6 @@ impl Action for SystemctlDaemonReload {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         execute_command(
             Command::new("systemctl")

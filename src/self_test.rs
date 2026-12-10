@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::{process::Output, time::SystemTime};
 
 use tokio::process::Command;
@@ -28,8 +29,7 @@ pub enum SelfTestError {
     TimedOut { shell: Shell, command: String },
 }
 
-#[cfg(feature = "diagnostics")]
-impl crate::diagnostics::ErrorDiagnostic for SelfTestError {
+impl crate::error::ErrorDiagnostic for SelfTestError {
     fn diagnostic(&self) -> String {
         let static_str: &'static str = (self).into();
         let context = match self {
@@ -77,8 +77,14 @@ impl Shell {
         }
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, fields(shell = %self))]
     pub async fn self_test(&self) -> Result<(), SelfTestError> {
+        let result = self.self_test_inner().await;
+        crate::otel::record_result(&tracing::Span::current(), &result);
+        result
+    }
+
+    async fn self_test_inner(&self) -> Result<(), SelfTestError> {
         let executable = self.executable();
 
         tracing::info!("Running self test for shell {executable}");
@@ -121,7 +127,7 @@ impl Shell {
             .stdin(std::process::Stdio::null())
             .env("NIX_REMOTE", "daemon")
             .kill_on_drop(true)
-            .output();
+            .traced_output();
         let output = tokio::time::timeout(std::time::Duration::from_secs(10), output)
             .await
             .map_err(|_| SelfTestError::TimedOut {
@@ -176,6 +182,7 @@ pub async fn self_test() -> Result<(), Vec<SelfTestError>> {
     if failures.is_empty() {
         Ok(())
     } else {
+        crate::otel::record_error(&tracing::Span::current(), "SelfTest");
         Err(failures)
     }
 }

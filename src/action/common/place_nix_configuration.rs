@@ -1,3 +1,5 @@
+use crate::otel::TracedCommand as _;
+use crate::otel::TracedRequest as _;
 use tracing::{span, Span};
 use url::Url;
 
@@ -40,7 +42,7 @@ pub struct PlaceNixConfiguration {
 }
 
 impl PlaceNixConfiguration {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "place_nix_configuration", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         nix_build_group_name: String,
         proxy: Option<Url>,
@@ -226,13 +228,9 @@ impl PlaceNixConfiguration {
                             .build()
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
-                        let req = client
-                            .get(url.clone())
-                            .build()
-                            .map_err(ActionErrorKind::Reqwest)
-                            .map_err(Self::error)?;
                         let res = client
-                            .execute(req)
+                            .get(url.clone())
+                            .traced_send()
                             .await
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
@@ -350,7 +348,6 @@ impl Action for PlaceNixConfiguration {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.create_directory
             .try_execute()
@@ -365,7 +362,7 @@ impl Action for PlaceNixConfiguration {
             command.stdout(std::process::Stdio::piped());
             tracing::trace!(command = ?command.as_std(), "Initializing nix.conf");
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
@@ -394,7 +391,6 @@ impl Action for PlaceNixConfiguration {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
         if let Err(err) = self.create_or_merge_custom_nix_config.try_revert().await {

@@ -3,6 +3,7 @@ use std::{
     time::Duration,
 };
 
+use crate::otel::TracedCommand as _;
 use tokio::process::Command;
 use tracing::{span, Span};
 
@@ -49,7 +50,7 @@ pub struct CreateDeterminateNixVolume {
 }
 
 impl CreateDeterminateNixVolume {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_determinate_nix_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         disk: impl AsRef<Path>,
         name: String,
@@ -178,7 +179,6 @@ impl Action for CreateDeterminateNixVolume {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.create_directory
             .try_execute()
@@ -207,7 +207,7 @@ impl Action for CreateDeterminateNixVolume {
             command.stdout(std::process::Stdio::null());
             tracing::debug!(%retry_tokens, command = ?command.as_std(), "Checking for Nix Store volume existence");
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
@@ -239,7 +239,7 @@ impl Action for CreateDeterminateNixVolume {
         command.stdout(std::process::Stdio::piped());
         tracing::trace!(command = ?command.as_std(), "Mounting /nix");
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| ActionErrorKind::command(&command, e))
             .map_err(Self::error)?;
@@ -307,7 +307,6 @@ impl Action for CreateDeterminateNixVolume {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 

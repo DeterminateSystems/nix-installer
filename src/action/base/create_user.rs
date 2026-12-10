@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::os::unix::process::ExitStatusExt;
 
 use nix::unistd::User;
@@ -27,7 +28,7 @@ pub struct CreateUser {
 }
 
 impl CreateUser {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_user", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         name: String,
         uid: u32,
@@ -120,7 +121,6 @@ impl Action for CreateUser {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             name,
@@ -209,7 +209,6 @@ impl Action for CreateUser {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         match OperatingSystem::host() {
             OperatingSystem::MacOSX { .. } | OperatingSystem::Darwin => {
@@ -255,7 +254,7 @@ async fn execute_dscl_retry_on_specific_errors(dscl_args: &[&str]) -> Result<(),
         tracing::debug!(%retry_tokens, command = ?command.as_std(), "Waiting for user create/update to succeed");
 
         let output = command
-            .output()
+            .traced_output()
             .await
             .map_err(|e| ActionErrorKind::command(&command, e))?;
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -371,7 +370,7 @@ pub async fn delete_user_macos(name: &str) -> Result<(), ActionErrorKind> {
     command.stdin(std::process::Stdio::null());
 
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     let stderr = String::from_utf8_lossy(&output.stderr);

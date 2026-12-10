@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -112,7 +113,7 @@ impl ConfigureInitService {
         Ok(())
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "configure_init_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         init: InitSystem,
         start_daemon: bool,
@@ -269,7 +270,6 @@ impl Action for ConfigureInitService {
         vec
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             init,
@@ -531,7 +531,6 @@ impl Action for ConfigureInitService {
         }
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 
@@ -713,7 +712,7 @@ async fn stop(unit: &str) -> Result<(), ActionErrorKind> {
     command.arg("stop");
     command.arg(unit);
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     match output.status.success() {
@@ -733,7 +732,7 @@ async fn enable(unit: &str, now: bool) -> Result<(), ActionErrorKind> {
         command.arg("--now");
     }
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     match output.status.success() {
@@ -753,7 +752,7 @@ async fn disable(unit: &str, now: bool) -> Result<(), ActionErrorKind> {
         command.arg("--now");
     }
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     match output.status.success() {
@@ -770,7 +769,7 @@ async fn is_active(unit: &str) -> Result<bool, ActionErrorKind> {
     command.arg("is-active");
     command.arg(unit);
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     if String::from_utf8(output.stdout)?.starts_with("active") {
@@ -787,7 +786,7 @@ async fn is_enabled(unit: &str) -> Result<bool, ActionErrorKind> {
     command.arg("is-enabled");
     command.arg(unit);
     let output = command
-        .output()
+        .traced_output()
         .await
         .map_err(|e| ActionErrorKind::command(&command, e))?;
     let stdout = String::from_utf8(output.stdout)?;

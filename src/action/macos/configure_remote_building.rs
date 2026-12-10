@@ -17,7 +17,7 @@ pub struct ConfigureRemoteBuilding {
 }
 
 impl ConfigureRemoteBuilding {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "configure_remote_building", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         let shell_buf = format!(
             r#"
@@ -81,7 +81,6 @@ impl Action for ConfigureRemoteBuilding {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let span = tracing::Span::current().clone();
         if let Some(create_or_insert_into_file) = &mut self.create_or_insert_into_file {
@@ -102,7 +101,6 @@ impl Action for ConfigureRemoteBuilding {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         if let Some(create_or_insert_into_file) = &mut self.create_or_insert_into_file {
             create_or_insert_into_file.try_revert().await?

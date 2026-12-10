@@ -23,7 +23,7 @@ pub struct MoveUnpackedNix {
 }
 
 impl MoveUnpackedNix {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "mount_unpacked_nix", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(unpacked_path: PathBuf) -> Result<StatefulAction<Self>, ActionError> {
         // Note: Do NOT try to check for the src/dest since the installer creates those
         Ok(Self { unpacked_path }.into())
@@ -59,7 +59,6 @@ impl Action for MoveUnpackedNix {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self { unpacked_path } = self;
 
@@ -166,7 +165,6 @@ impl Action for MoveUnpackedNix {
         vec![/* Deliberately empty -- this is a noop */]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         // Noop
         Ok(())

@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use crate::{
     action::{
         base::{create_or_insert_into_file, CreateOrInsertIntoFile},
@@ -45,7 +46,7 @@ pub struct CreateNixVolume {
 }
 
 impl CreateNixVolume {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_nix_volume", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         disk: impl AsRef<Path>,
         name: String,
@@ -173,7 +174,6 @@ impl Action for CreateNixVolume {
         vec![ActionDescription::new(self.tracing_synopsis(), explanation)]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         self.create_or_append_synthetic_conf
             .try_execute()
@@ -198,7 +198,7 @@ impl Action for CreateNixVolume {
             command.stdout(std::process::Stdio::null());
             tracing::debug!(%retry_tokens, command = ?command.as_std(), "Checking for Nix Store volume existence");
             let output = command
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| ActionErrorKind::command(&command, e))
                 .map_err(Self::error)?;
@@ -279,7 +279,6 @@ impl Action for CreateNixVolume {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let mut errors = vec![];
 

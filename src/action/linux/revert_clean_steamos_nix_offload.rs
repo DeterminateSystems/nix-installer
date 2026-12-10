@@ -19,7 +19,7 @@ exists by default and needs to be cleaned out on uninstall, otherwise uninstall 
 pub struct RevertCleanSteamosNixOffload;
 
 impl RevertCleanSteamosNixOffload {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "revert_clean_steamos_nix_offload", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan() -> Result<StatefulAction<Self>, ActionError> {
         if Path::new(OFFLOAD_PATH).exists() {
             Ok(StatefulAction::uncompleted(RevertCleanSteamosNixOffload))
@@ -47,7 +47,6 @@ impl Action for RevertCleanSteamosNixOffload {
         vec![]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         // noop
 
@@ -63,7 +62,6 @@ impl Action for RevertCleanSteamosNixOffload {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let paths = glob::glob(OFFLOAD_PATH).map_err(Self::error)?;
 

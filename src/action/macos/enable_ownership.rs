@@ -19,7 +19,7 @@ pub struct EnableOwnership {
 }
 
 impl EnableOwnership {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "enable_ownership", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(path: impl AsRef<Path>) -> Result<StatefulAction<Self>, ActionError> {
         Ok(Self {
             path: path.as_ref().to_path_buf(),
@@ -50,7 +50,6 @@ impl Action for EnableOwnership {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let should_enable_ownership = {
             let the_plist = DiskUtilInfoOutput::for_volume_path(&self.path)
@@ -79,7 +78,6 @@ impl Action for EnableOwnership {
         vec![]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         // noop
         Ok(())

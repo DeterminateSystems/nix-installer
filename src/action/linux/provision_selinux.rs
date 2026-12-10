@@ -24,7 +24,7 @@ pub struct ProvisionSelinux {
 }
 
 impl ProvisionSelinux {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "provision_selinux", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         policy_path: PathBuf,
         policy_content: &[u8],
@@ -67,7 +67,6 @@ impl Action for ProvisionSelinux {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         if self.policy_path.exists() {
             // Rebuild it.
@@ -110,7 +109,6 @@ impl Action for ProvisionSelinux {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         if self.policy_path.exists() {
             remove_existing_policy(&self.policy_path)

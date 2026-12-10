@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -130,7 +131,7 @@ impl NixEnv<'_> {
                 "--out-link",
             ])
             .arg(profile)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand("nix build-ing an empty profile".to_string(), e)
@@ -166,7 +167,7 @@ impl NixEnv<'_> {
         let output = cmd
             .arg("--set")
             .arg(canon_profile)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand(
@@ -200,7 +201,7 @@ impl NixEnv<'_> {
                 .arg(profile)
                 .args(["--query", "--installed", "--out-path", "--json"])
                 .stdin(std::process::Stdio::null())
-                .output()
+                .traced_output()
                 .await
                 .map_err(|e| {
                     super::Error::StartNixCommand(
@@ -237,7 +238,7 @@ impl NixEnv<'_> {
             .arg(profile)
             .arg("--uninstall")
             .arg(remove)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand(
@@ -264,7 +265,7 @@ impl NixEnv<'_> {
             .arg(profile)
             .arg("--install")
             .arg(add)
-            .output()
+            .traced_output()
             .await
             .map_err(|e| {
                 super::Error::StartNixCommand(

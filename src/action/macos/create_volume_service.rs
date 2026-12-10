@@ -32,7 +32,7 @@ pub struct CreateVolumeService {
 }
 
 impl CreateVolumeService {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_volume_service", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         path: impl AsRef<Path>,
         mount_service_label: impl Into<String>,
@@ -164,24 +164,18 @@ impl Action for CreateVolumeService {
     }
 
     fn tracing_span(&self) -> Span {
-        let span = span!(
+        span!(
             tracing::Level::DEBUG,
             "create_volume_service",
             path = tracing::field::display(self.path.display()),
-            buf = tracing::field::Empty,
-        );
-
-        if tracing::enabled!(tracing::Level::TRACE) {
-            span.record("buf", &self.apfs_volume_label);
-        }
-        span
+            apfs_volume_label = %self.apfs_volume_label,
+        )
     }
 
     fn execute_description(&self) -> Vec<ActionDescription> {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             path,
@@ -243,7 +237,6 @@ impl Action for CreateVolumeService {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         crate::util::remove_file(&self.path, OnMissing::Ignore)
             .await

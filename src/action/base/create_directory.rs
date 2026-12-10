@@ -29,7 +29,7 @@ pub struct CreateDirectory {
 }
 
 impl CreateDirectory {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_directory", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         path: impl AsRef<Path>,
         user: impl Into<Option<String>>,
@@ -143,7 +143,6 @@ impl Action for CreateDirectory {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         let Self {
             path,
@@ -232,7 +231,6 @@ impl Action for CreateDirectory {
         }
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let Self {
             path,

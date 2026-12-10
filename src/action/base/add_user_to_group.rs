@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::process::Stdio;
 
 use nix::unistd::User;
@@ -23,7 +24,7 @@ pub struct AddUserToGroup {
 }
 
 impl AddUserToGroup {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "add_user_to_group", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         name: String,
         uid: u32,
@@ -89,7 +90,7 @@ impl AddUserToGroup {
                     command.stderr(Stdio::piped());
                     tracing::trace!("Executing `{:?}`", command.as_std());
                     let output = command
-                        .output()
+                        .traced_output()
                         .await
                         .map_err(|e| ActionErrorKind::command(&command, e))
                         .map_err(Self::error)?;
@@ -195,7 +196,6 @@ impl Action for AddUserToGroup {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         use target_lexicon::OperatingSystem;
         match OperatingSystem::host() {
@@ -274,7 +274,6 @@ impl Action for AddUserToGroup {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         let Self {
             name,

@@ -15,7 +15,7 @@ pub struct RemoveDirectory {
 }
 
 impl RemoveDirectory {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "remove_directory", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(path: impl AsRef<Path>) -> Result<StatefulAction<Self>, ActionError> {
         let path = path.as_ref().to_path_buf();
 
@@ -48,7 +48,6 @@ impl Action for RemoveDirectory {
         vec![ActionDescription::new(self.tracing_synopsis(), vec![])]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
         if self.path.exists() {
             if !self.path.is_dir() {
@@ -73,7 +72,6 @@ impl Action for RemoveDirectory {
         vec![]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         Ok(())
     }

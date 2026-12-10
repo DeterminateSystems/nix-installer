@@ -1,3 +1,4 @@
+use crate::otel::TracedCommand as _;
 use std::{collections::HashMap, io::Cursor};
 
 #[cfg(feature = "cli")]
@@ -190,7 +191,7 @@ impl Planner for Macos {
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
                         .process_group(0)
-                        .output()
+                        .traced_output()
                         .await
                         .map_err(|e| PlannerError::Custom(Box::new(e)))?;
 
@@ -409,7 +410,7 @@ async fn check_nix_darwin_not_installed() -> Result<(), PlannerError> {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .status()
+        .traced_status()
         .await
         .map(|v| v.success())
         .unwrap_or(false);

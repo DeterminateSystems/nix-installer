@@ -54,7 +54,7 @@ pub struct CreateOrMergeNixConfig {
 }
 
 impl CreateOrMergeNixConfig {
-    #[tracing::instrument(level = "debug", skip_all)]
+    #[tracing::instrument(level = "debug", skip_all, name = "create_or_merge_nix_config", fields(nix_installer.action.operation = "plan"))]
     pub async fn plan(
         path: impl AsRef<Path>,
         pending_nix_config: NixConfig,
@@ -235,26 +235,12 @@ impl Action for CreateOrMergeNixConfig {
     }
 
     fn tracing_span(&self) -> Span {
-        let span = span!(
+        span!(
             tracing::Level::DEBUG,
             "create_or_merge_nix_config",
             path = tracing::field::display(self.path.display()),
             mode = tracing::field::display(format!("{:#o}", NIX_CONF_MODE)),
-            pending_nix_config = tracing::field::Empty,
-        );
-
-        if tracing::enabled!(tracing::Level::TRACE) {
-            span.record(
-                "pending_nix_config",
-                self.pending_nix_config
-                    .settings()
-                    .iter()
-                    .map(|(k, v)| format!("{k}=\"{v}\""))
-                    .collect::<Vec<_>>()
-                    .join(","),
-            );
-        }
-        span
+        )
     }
 
     fn execute_description(&self) -> Vec<ActionDescription> {
@@ -273,19 +259,17 @@ impl Action for CreateOrMergeNixConfig {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn execute(&mut self) -> Result<(), ActionError> {
+        // The contents can have a secret, thus they are a trace-level log line: the trace has span fields and log lines from the debug level up.
         if tracing::enabled!(tracing::Level::TRACE) {
-            let span = tracing::Span::current();
-            span.record(
-                "pending_nix_config",
-                self.pending_nix_config
-                    .settings()
-                    .iter()
-                    .map(|(k, v)| format!("{k}='{v}'"))
-                    .collect::<Vec<_>>()
-                    .join(" "),
-            );
+            let pending_nix_config = self
+                .pending_nix_config
+                .settings()
+                .iter()
+                .map(|(k, v)| format!("{k}='{v}'"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            tracing::trace!(%pending_nix_config, "Nix configuration to merge");
         }
 
         // Create a temporary file in the same directory as the one
@@ -503,7 +487,6 @@ impl Action for CreateOrMergeNixConfig {
         )]
     }
 
-    #[tracing::instrument(level = "debug", skip_all)]
     async fn revert(&mut self) -> Result<(), ActionError> {
         crate::util::remove_file(&self.path, OnMissing::Ignore)
             .await
