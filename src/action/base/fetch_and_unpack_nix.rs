@@ -1,3 +1,4 @@
+use crate::otel::TracedRequest as _;
 use std::path::PathBuf;
 
 use bytes::{Buf, Bytes};
@@ -136,12 +137,9 @@ impl Action for FetchAndUnpackNix {
                             .build()
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
-                        let req = client
+                        let res = client
                             .get(url.clone())
-                            .build()
-                            .map_err(ActionErrorKind::Reqwest)
-                            .map_err(Self::error)?;
-                        let res = crate::otel::traced_request(&client, req)
+                            .traced_send()
                             .await
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;

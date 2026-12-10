@@ -285,18 +285,24 @@ impl TracedStdCommand for std::process::Command {
 }
 
 /// Send an HTTP request in a client span.
-///
-/// The span ends when the headers of the response arrive.
-/// The request does not carry the trace context: the server can be a third party.
-pub(crate) async fn traced_request(
-    client: &reqwest::Client,
-    request: reqwest::Request,
-) -> Result<reqwest::Response, reqwest::Error> {
-    let span = http_client_span(request.method().as_str(), request.url());
+pub(crate) trait TracedRequest {
+    /// The same as `send()`, in a span.
+    ///
+    /// The span ends when the headers of the response arrive.
+    /// The request does not carry the trace context: the server can be a third party.
+    async fn traced_send(self) -> Result<reqwest::Response, reqwest::Error>;
+}
 
-    let response = client.execute(request).instrument(span.clone()).await;
-    record_http_response(&span, &response);
-    response
+impl TracedRequest for reqwest::RequestBuilder {
+    async fn traced_send(self) -> Result<reqwest::Response, reqwest::Error> {
+        let (client, request) = self.build_split();
+        let request = request?;
+        let span = http_client_span(request.method().as_str(), request.url());
+
+        let response = client.execute(request).instrument(span.clone()).await;
+        record_http_response(&span, &response);
+        response
+    }
 }
 
 /// The span of one HTTP request, as a client.

@@ -1,4 +1,5 @@
 use crate::otel::TracedCommand as _;
+use crate::otel::TracedRequest as _;
 use tracing::{span, Span};
 use url::Url;
 
@@ -227,12 +228,9 @@ impl PlaceNixConfiguration {
                             .build()
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
-                        let req = client
+                        let res = client
                             .get(url.clone())
-                            .build()
-                            .map_err(ActionErrorKind::Reqwest)
-                            .map_err(Self::error)?;
-                        let res = crate::otel::traced_request(&client, req)
+                            .traced_send()
                             .await
                             .map_err(ActionErrorKind::Reqwest)
                             .map_err(Self::error)?;
