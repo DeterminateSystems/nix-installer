@@ -6,7 +6,9 @@ use crate::{
             CreateUsersAndGroups, ProvisionDeterminateNixd, ProvisionNix,
         },
         linux::{
-            provision_selinux::{DETERMINATE_SELINUX_POLICY_PP_CONTENT, SELINUX_POLICY_PP_CONTENT},
+            provision_selinux::{
+                DETERMINATE_SELINUX_POLICY_CIL_CONTENT, SELINUX_POLICY_CIL_CONTENT,
+            },
             Cleanup, ProvisionSelinux, StartSystemdUnit, SystemctlDaemonReload,
         },
         StatefulAction,
@@ -206,13 +208,27 @@ impl Planner for Ostree {
         );
 
         if has_selinux {
+            if self.settings.distribution() == Distribution::DeterminateNix {
+                plan.push(
+                    CreateDirectory::plan(
+                        "/nix/var/determinate",
+                        Some("root".into()),
+                        Some("root".into()),
+                        0o0755,
+                        false,
+                    )
+                    .await
+                    .map_err(PlannerError::Action)?
+                    .boxed(),
+                );
+            }
             plan.push(
                 ProvisionSelinux::plan(
-                    "/etc/nix-installer/selinux/packages/nix.pp".into(),
+                    "/etc/nix-installer/selinux/packages/nix.cil".into(),
                     if self.settings.distribution() == Distribution::DeterminateNix {
-                        DETERMINATE_SELINUX_POLICY_PP_CONTENT
+                        DETERMINATE_SELINUX_POLICY_CIL_CONTENT
                     } else {
-                        SELINUX_POLICY_PP_CONTENT
+                        SELINUX_POLICY_CIL_CONTENT
                     },
                 )
                 .await

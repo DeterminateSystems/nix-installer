@@ -1,0 +1,11 @@
+(filecon "/nix/store(/.*)?" any (system_u object_r usr_t ((s0) (s0))))
+
+(filecon "/nix/store/[^/]+/s?bin(/.*)?" any (system_u object_r bin_t ((s0) (s0))))
+(filecon "/nix/store/[^/]+/libexec(/.*)?" any (system_u object_r bin_t ((s0) (s0))))
+(filecon "/nix/store/[^/]+/lib/systemd/system(/.*)?" any (system_u object_r systemd_unit_file_t ((s0) (s0))))
+(filecon "/nix/store/[^/]+/lib(64)?(/.*)?" any (system_u object_r lib_t ((s0) (s0))))
+(filecon "/nix/store/[^/]+/(share/)?man(/.*)?" any (system_u object_r man_t ((s0) (s0))))
+(filecon "/nix/store/[^/]+/etc(/.*)?" any (system_u object_r etc_t ((s0) (s0))))
+(filecon "/nix/store/[^/]+/share(/.*)?" any (system_u object_r usr_t ((s0) (s0))))
+(filecon "/nix/var/nix/daemon-socket(/.*)?" any (system_u object_r var_run_t ((s0) (s0))))
+(filecon "/nix/var/nix/profiles(/per-user/[^/]+)?/[^/]+" any (system_u object_r usr_t ((s0) (s0))))

@@ -134,12 +134,8 @@
               check.check-clippy
               editorconfig-checker
               toml-cli
-            ]
-            ++ lib.optionals (pkgs.stdenv.isLinux) (with pkgs; [
-              checkpolicy
-              semodule-utils
               /* users are expected to have a system docker, too */
-            ]);
+            ];
           };
         });
 
