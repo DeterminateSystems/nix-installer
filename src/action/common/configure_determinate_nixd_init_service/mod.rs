@@ -37,6 +37,7 @@ impl ConfigureDeterminateNixdInitService {
     pub async fn plan(
         init: InitSystem,
         start_daemon: bool,
+        force: bool,
     ) -> Result<StatefulAction<Self>, ActionError> {
         let service_dest: Option<PathBuf> = match init {
             InitSystem::Launchd => {
@@ -89,6 +90,7 @@ impl ConfigureDeterminateNixdInitService {
         let configure_init_service = ConfigureInitService::plan(
             init,
             start_daemon,
+            force,
             service_file,
             service_dest,
             service_name,
@@ -237,5 +239,24 @@ fn generate_plist() -> DeterminateNixDaemonPlist {
                 },
             ),
         ]),
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[tokio::test]
+    async fn plan_passes_force_to_configure_init_service() -> eyre::Result<()> {
+        let action =
+            ConfigureDeterminateNixdInitService::plan(InitSystem::None, false, true).await?;
+        let serialized = serde_json::to_value(&action)?;
+
+        assert_eq!(
+            serialized["action"]["configure_init_service"]["action"]["force"],
+            serde_json::json!(true)
+        );
+
+        Ok(())
     }
 }

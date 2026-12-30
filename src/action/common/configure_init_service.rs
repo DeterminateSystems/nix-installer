@@ -59,6 +59,8 @@ Configure the init to run the Nix daemon
 pub struct ConfigureInitService {
     init: InitSystem,
     start_daemon: bool,
+    #[serde(default)]
+    force: bool,
     // TODO(cole-h): make an enum so we can distinguish between "written out by another step" vs "actually there isn't one"
     service_src: Option<UnitSrc>,
     service_name: Option<String>,
@@ -70,13 +72,14 @@ impl ConfigureInitService {
     pub(crate) async fn check_if_systemd_unit_exists(
         src: &UnitSrc,
         dest: &Path,
+        force: bool,
     ) -> Result<(), ActionErrorKind> {
         // TODO: once we have a way to communicate interaction between the library and the cli,
         // interactively ask for permission to remove the file
 
         // NOTE: Check if the unit file already exists...
         let unit_dest = PathBuf::from(dest);
-        if unit_dest.exists() {
+        if !force && unit_dest.exists() {
             match src {
                 UnitSrc::Path(unit_src) => {
                     if unit_dest.is_symlink() {
@@ -104,7 +107,8 @@ impl ConfigureInitService {
                 },
             }
         }
-        // NOTE: ...and if there are any overrides in the most well-known places for systemd
+        // NOTE: ...and if there are any overrides in the most well-known places for systemd.
+        // Drop-in directories are preserved even when force is set.
         let dest_d = format!("{dest}.d", dest = dest.display());
         if Path::new(&dest_d).exists() {
             return Err(ActionErrorKind::DirExists(PathBuf::from(dest_d)));
@@ -117,6 +121,7 @@ impl ConfigureInitService {
     pub async fn plan(
         init: InitSystem,
         start_daemon: bool,
+        force: bool,
         service_src: Option<UnitSrc>,
         service_dest: Option<PathBuf>,
         service_name: Option<String>,
@@ -149,6 +154,7 @@ impl ConfigureInitService {
         Ok(Self {
             init,
             start_daemon,
+            force,
             service_src,
             service_dest,
             service_name,
@@ -274,6 +280,7 @@ impl Action for ConfigureInitService {
         let Self {
             init,
             start_daemon,
+            force,
             service_src,
             service_dest,
             service_name,
@@ -407,7 +414,7 @@ impl Action for ConfigureInitService {
                 // cli, interactively ask for permission to remove the file
 
                 if let Some(service_src) = service_src.as_ref() {
-                    Self::check_if_systemd_unit_exists(service_src, service_dest)
+                    Self::check_if_systemd_unit_exists(service_src, service_dest, *force)
                         .await
                         .map_err(Self::error)?;
 
@@ -420,7 +427,7 @@ impl Action for ConfigureInitService {
                 }
 
                 for SocketFile { src, dest, .. } in socket_files.iter() {
-                    Self::check_if_systemd_unit_exists(src, dest)
+                    Self::check_if_systemd_unit_exists(src, dest, *force)
                         .await
                         .map_err(Self::error)?;
                     crate::util::remove_file(dest, OnMissing::Ignore)
@@ -796,5 +803,126 @@ async fn is_enabled(unit: &str) -> Result<bool, ActionErrorKind> {
     } else {
         tracing::trace!(%unit, "Is not enabled");
         Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    async fn check_unit(src: &UnitSrc, dest: &Path, force: bool) -> Result<(), ActionErrorKind> {
+        ConfigureInitService::check_if_systemd_unit_exists(src, dest, force).await
+    }
+
+    #[tokio::test]
+    async fn rejects_existing_units_without_force() -> eyre::Result<()> {
+        let temp_dir = tempfile::tempdir()?;
+        let dest = temp_dir.path().join("nix-daemon.service");
+        tokio::fs::write(&dest, "existing").await?;
+
+        match check_unit(&UnitSrc::Literal("planned".into()), &dest, false).await {
+            Err(ActionErrorKind::DifferentContent(path)) => assert_eq!(path, dest),
+            other => panic!("expected DifferentContent, got {other:?}"),
+        }
+
+        match check_unit(
+            &UnitSrc::Path(temp_dir.path().join("planned.service")),
+            &dest,
+            false,
+        )
+        .await
+        {
+            Err(ActionErrorKind::FileExists(path)) => assert_eq!(path, dest),
+            other => panic!("expected FileExists, got {other:?}"),
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejects_existing_symlink_to_other_unit_without_force() -> eyre::Result<()> {
+        let temp_dir = tempfile::tempdir()?;
+        let dest = temp_dir.path().join("nix-daemon.service");
+        let existing_target = temp_dir.path().join("existing.service");
+        tokio::fs::write(&existing_target, "unit").await?;
+        tokio::fs::symlink(&existing_target, &dest).await?;
+
+        let planned = UnitSrc::Path(temp_dir.path().join("planned.service"));
+        match check_unit(&planned, &dest, false).await {
+            Err(ActionErrorKind::SymlinkExists(path)) => assert_eq!(path, dest),
+            other => panic!("expected SymlinkExists, got {other:?}"),
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn allows_matching_existing_units_without_force() -> eyre::Result<()> {
+        let temp_dir = tempfile::tempdir()?;
+        let dest = temp_dir.path().join("nix-daemon.service");
+        tokio::fs::write(&dest, "unit").await?;
+
+        check_unit(&UnitSrc::Literal("unit".into()), &dest, false)
+            .await
+            .expect("matching literal unit should be allowed");
+
+        let planned = temp_dir.path().join("planned.service");
+        tokio::fs::write(&planned, "unit").await?;
+        tokio::fs::remove_file(&dest).await?;
+        tokio::fs::symlink(&planned, &dest).await?;
+
+        check_unit(&UnitSrc::Path(planned), &dest, false)
+            .await
+            .expect("matching symlink unit should be allowed");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn replaces_existing_units_with_force() -> eyre::Result<()> {
+        let temp_dir = tempfile::tempdir()?;
+        let dest = temp_dir.path().join("nix-daemon.service");
+        tokio::fs::write(&dest, "existing").await?;
+
+        check_unit(&UnitSrc::Literal("planned".into()), &dest, true)
+            .await
+            .expect("force should replace an existing literal unit");
+
+        let planned = UnitSrc::Path(temp_dir.path().join("planned.service"));
+        check_unit(&planned, &dest, true)
+            .await
+            .expect("force should replace an existing file unit");
+
+        let existing_target = temp_dir.path().join("existing.service");
+        tokio::fs::write(&existing_target, "unit").await?;
+        tokio::fs::remove_file(&dest).await?;
+        tokio::fs::symlink(&existing_target, &dest).await?;
+
+        check_unit(&planned, &dest, true)
+            .await
+            .expect("force should replace an existing symlink unit");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejects_dropin_directory_even_with_force() -> eyre::Result<()> {
+        let temp_dir = tempfile::tempdir()?;
+        let dest = temp_dir.path().join("nix-daemon.service");
+        let dest_d = temp_dir.path().join("nix-daemon.service.d");
+        tokio::fs::create_dir(&dest_d).await?;
+
+        match check_unit(&UnitSrc::Literal("planned".into()), &dest, false).await {
+            Err(ActionErrorKind::DirExists(path)) => assert_eq!(path, dest_d),
+            other => panic!("expected DirExists with force=false, got {other:?}"),
+        }
+
+        tokio::fs::write(&dest, "existing").await?;
+        match check_unit(&UnitSrc::Literal("planned".into()), &dest, true).await {
+            Err(ActionErrorKind::DirExists(path)) => assert_eq!(path, dest_d),
+            other => panic!("expected DirExists with force=true, got {other:?}"),
+        }
+
+        Ok(())
     }
 }

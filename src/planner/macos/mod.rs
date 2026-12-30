@@ -299,18 +299,26 @@ impl Planner for Macos {
         match self.settings.distribution() {
             Distribution::DeterminateNix => {
                 plan.push(
-                    ConfigureDeterminateNixdInitService::plan(InitSystem::Launchd, true)
-                        .await
-                        .map_err(PlannerError::Action)?
-                        .boxed(),
+                    ConfigureDeterminateNixdInitService::plan(
+                        InitSystem::Launchd,
+                        true,
+                        self.settings.force,
+                    )
+                    .await
+                    .map_err(PlannerError::Action)?
+                    .boxed(),
                 );
             },
             Distribution::Nix => {
                 plan.push(
-                    ConfigureUpstreamInitService::plan(InitSystem::Launchd, true)
-                        .await
-                        .map_err(PlannerError::Action)?
-                        .boxed(),
+                    ConfigureUpstreamInitService::plan(
+                        InitSystem::Launchd,
+                        true,
+                        self.settings.force,
+                    )
+                    .await
+                    .map_err(PlannerError::Action)?
+                    .boxed(),
                 );
             },
         }

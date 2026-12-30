@@ -33,6 +33,7 @@ impl ConfigureUpstreamInitService {
     pub async fn plan(
         init: InitSystem,
         start_daemon: bool,
+        force: bool,
     ) -> Result<StatefulAction<Self>, ActionError> {
         let service_src: Option<UnitSrc> = match init {
             InitSystem::Launchd => Some(UnitSrc::Path(DARWIN_NIX_DAEMON_SOURCE.into())),
@@ -74,6 +75,7 @@ impl ConfigureUpstreamInitService {
         let configure_init_service = ConfigureInitService::plan(
             init,
             start_daemon,
+            force,
             service_src,
             service_dest,
             service_name,
@@ -134,6 +136,24 @@ impl Action for ConfigureUpstreamInitService {
 
     async fn revert(&mut self) -> Result<(), ActionError> {
         self.configure_init_service.try_revert().await?;
+
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[tokio::test]
+    async fn plan_passes_force_to_configure_init_service() -> eyre::Result<()> {
+        let action = ConfigureUpstreamInitService::plan(InitSystem::None, false, true).await?;
+        let serialized = serde_json::to_value(&action)?;
+
+        assert_eq!(
+            serialized["action"]["configure_init_service"]["action"]["force"],
+            serde_json::json!(true)
+        );
 
         Ok(())
     }
