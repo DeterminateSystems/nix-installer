@@ -233,15 +233,19 @@ impl Planner for Ostree {
         match self.settings.distribution() {
             Distribution::DeterminateNix => {
                 plan.push(
-                    ConfigureDeterminateNixdInitService::plan(init, start_daemon)
-                        .await
-                        .map_err(PlannerError::Action)?
-                        .boxed(),
+                    ConfigureDeterminateNixdInitService::plan(
+                        init,
+                        start_daemon,
+                        self.settings.force,
+                    )
+                    .await
+                    .map_err(PlannerError::Action)?
+                    .boxed(),
                 );
             },
             Distribution::Nix => {
                 plan.push(
-                    ConfigureUpstreamInitService::plan(init, start_daemon)
+                    ConfigureUpstreamInitService::plan(init, start_daemon, self.settings.force)
                         .await
                         .map_err(PlannerError::Action)?
                         .boxed(),

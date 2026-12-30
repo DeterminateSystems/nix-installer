@@ -115,6 +115,7 @@ impl Planner for Linux {
                     ConfigureDeterminateNixdInitService::plan(
                         self.init.init,
                         self.init.start_daemon,
+                        self.settings.force,
                     )
                     .await
                     .map_err(PlannerError::Action)?
@@ -123,10 +124,14 @@ impl Planner for Linux {
             },
             Distribution::Nix => {
                 plan.push(
-                    ConfigureUpstreamInitService::plan(self.init.init, self.init.start_daemon)
-                        .await
-                        .map_err(PlannerError::Action)?
-                        .boxed(),
+                    ConfigureUpstreamInitService::plan(
+                        self.init.init,
+                        self.init.start_daemon,
+                        self.settings.force,
+                    )
+                    .await
+                    .map_err(PlannerError::Action)?
+                    .boxed(),
                 );
             },
         }
